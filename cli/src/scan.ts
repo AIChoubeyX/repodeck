@@ -1,0 +1,197 @@
+import { isUtf8 } from "node:buffer";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import ignore, { type Ignore } from "ignore";
+import { analyzer } from "./analyze";
+import { classify, sensitive, skipDir, suspicious } from "./filter";
+import { type Report, reportSchema } from "./report";
+
+export const defaults = {
+	maxFiles: 100,
+	maxFileBytes: 128 * 1024,
+	maxBytes: 1024 * 1024,
+};
+type Rule = { prefix: string; matcher: Ignore };
+type Candidate = NonNullable<ReturnType<typeof classify>>;
+export function scan(
+	target: string,
+	options: Partial<typeof defaults> = {},
+): Report {
+	const limits = { ...defaults, ...options };
+	const root = resolve(target);
+	if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory())
+		throw Error("Choose an existing directory, excluding symbolic links.");
+	const stats: Report["statistics"] = {
+		totalFilesDiscovered: 0,
+		includedFiles: 0,
+		excludedFiles: 0,
+		totalSelectedBytes: 0,
+		excludedByReason: {},
+		skippedDirectories: 0,
+		skippedLinks: 0,
+	};
+	const report: Report = {
+		schemaVersion: "1.0",
+		projectName: null,
+		description: null,
+		languages: [],
+		frameworks: [],
+		dependencies: [],
+		directoryStructure: [],
+		entryPoints: [],
+		documentation: [],
+		configurationFiles: [],
+		selectedFiles: [],
+		statistics: stats,
+		warnings: [],
+	};
+	const candidates: Candidate[] = [];
+	const warnings = new Set<string>();
+	function exclude(reason: string) {
+		stats.excludedFiles++;
+		stats.excludedByReason[reason] = (stats.excludedByReason[reason] ?? 0) + 1;
+	}
+	function walk(prefix: string, rules: Rule[]) {
+		const entries = readdirSync(join(root, prefix), { withFileTypes: true });
+		const local = entries.find((e) => e.name === ".gitignore");
+		if (local && !local.isDirectory()) {
+			const file = join(root, prefix, ".gitignore");
+			if (!local.isFile() || lstatSync(file).size > 1048576)
+				throw Error("Cannot safely read .gitignore");
+			rules = [
+				...rules,
+				{ prefix, matcher: ignore().add(readFileSync(file, "utf8")) },
+			];
+		}
+		for (const entry of entries) {
+			if (entry.isSymbolicLink()) {
+				stats.skippedLinks++;
+				continue;
+			}
+			const path = prefix + entry.name;
+			const dir = entry.isDirectory();
+			let ignored = false;
+			for (const rule of rules) {
+				const result = rule.matcher.test(
+					path.slice(rule.prefix.length) + (dir ? "/" : ""),
+				);
+				if (result.ignored) ignored = true;
+				if (result.unignored) ignored = false;
+			}
+			const privateName =
+				sensitive.test(entry.name) ||
+				suspicious.test(entry.name) ||
+				entry.name.includes("\\");
+			if (dir) {
+				if (ignored || privateName || skipDir.test(entry.name)) {
+					stats.skippedDirectories++;
+					continue;
+				}
+				try {
+					walk(`${path}/`, rules);
+				} catch {
+					stats.skippedDirectories++;
+					warnings.add("Skipped an unreadable directory or ignore file.");
+				}
+			} else if (entry.isFile()) {
+				stats.totalFilesDiscovered++;
+				if (ignored) {
+					exclude("ignored");
+					continue;
+				}
+				if (privateName) {
+					exclude("sensitive");
+					continue;
+				}
+				const candidate = classify(path);
+				if (candidate) candidates.push(candidate);
+				else exclude("unsupportedOrGenerated");
+			}
+		}
+	}
+	walk("", []);
+	candidates.sort(
+		(a, b) => a.priority - b.priority || (a.path < b.path ? -1 : 1),
+	);
+	const analysis = analyzer(report);
+	const languages = new Set<string>();
+	const dirs = new Set<string>();
+	for (const item of candidates) {
+		const { path, language, reason } = item;
+		let bytes: Buffer;
+		try {
+			const file = join(root, path);
+			const stat = lstatSync(file);
+			if (!stat.isFile()) {
+				exclude("changed");
+				continue;
+			}
+			if (stat.size > limits.maxFileBytes) {
+				exclude("fileSize");
+				continue;
+			}
+			bytes = readFileSync(file);
+		} catch {
+			exclude("unreadable");
+			warnings.add("Some files could not be read.");
+			continue;
+		}
+		if (!isUtf8(bytes) || bytes.includes(0)) {
+			exclude("binary");
+			continue;
+		}
+		const content = bytes.toString().replace(/^\uFEFF/, "");
+		if (!content.trim()) {
+			exclude("empty");
+			continue;
+		}
+		if (
+			content.includes('"schemaVersion"') &&
+			content.includes('"selectedFiles"') &&
+			content.includes('"statistics"')
+		) {
+			exclude("report");
+			continue;
+		}
+		if (suspicious.test(content)) {
+			exclude("possibleSecret");
+			warnings.add(
+				"Excluded files with possible secrets. Review before sharing.",
+			);
+			continue;
+		}
+		analysis.inspect(path, content);
+		if (language) languages.add(language);
+		if (item.entry) report.entryPoints.push(path);
+		if (item.doc) report.documentation.push(path);
+		if (item.config) report.configurationFiles.push(path);
+		const parts = path.split("/");
+		parts.pop();
+		while (parts.length) {
+			dirs.add(parts.join("/"));
+			parts.pop();
+		}
+		if (stats.includedFiles >= limits.maxFiles) {
+			exclude("fileCount");
+			continue;
+		}
+		if (stats.totalSelectedBytes + bytes.length > limits.maxBytes) {
+			exclude("totalSize");
+			continue;
+		}
+		report.selectedFiles.push({
+			path,
+			language,
+			reason,
+			size: bytes.length,
+			content,
+		});
+		stats.totalSelectedBytes += bytes.length;
+		stats.includedFiles++;
+	}
+	analysis.finish();
+	report.languages = [...languages].sort();
+	report.directoryStructure = [...dirs].sort();
+	report.warnings.push(...warnings);
+	return reportSchema.parse(report);
+}

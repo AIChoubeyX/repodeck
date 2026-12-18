@@ -1,0 +1,225 @@
+{
+  "projectName": "demo-web",
+  "overview": {
+    "description": "Sample site with a greeting.",
+    "problemStatement": null,
+    "objectives": [],
+    "applicationType": "Website",
+    "intendedUsers": [],
+    "evidence": [
+      {
+        "path": "package.json",
+        "startLine": 1,
+        "endLine": 1
+      },
+      {
+        "path": "app/page.tsx",
+        "startLine": 1,
+        "endLine": 1
+      }
+    ]
+  },
+  "technologyStack": [
+    {
+      "name": "Next.js",
+      "description": "Declared in package.json.",
+      "status": "installed",
+      "evidence": [
+        {
+          "path": "package.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "features": [
+    {
+      "name": "Greeting",
+      "description": "The page renders Hello.",
+      "status": "implemented",
+      "evidence": [
+        {
+          "path": "app/page.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "architecture": {
+    "description": "One page is visible.",
+    "components": [
+      {
+        "name": "Greeting",
+        "description": "The page renders Hello.",
+        "status": "implemented",
+        "evidence": [
+          {
+            "path": "app/page.tsx",
+            "startLine": 1,
+            "endLine": 1
+          }
+        ],
+        "id": "page"
+      }
+    ],
+    "connections": []
+  },
+  "workflows": [],
+  "technicalImplementation": [],
+  "apiEndpoints": [],
+  "dataModels": [],
+  "securityMechanisms": [],
+  "evaluationMetrics": [],
+  "presentationOutline": [
+    {
+      "title": "Project name",
+      "objective": "Explain Project name",
+      "talkingPoints": [
+        "demo-web"
+      ],
+      "evidence": [
+        {
+          "path": "package.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Declared packages",
+      "objective": "Explain Declared packages",
+      "talkingPoints": [
+        "Two dependencies"
+      ],
+      "evidence": [
+        {
+          "path": "package.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Next.js",
+      "objective": "Explain Next.js",
+      "talkingPoints": [
+        "Next 15 declared"
+      ],
+      "evidence": [
+        {
+          "path": "package.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "React",
+      "objective": "Explain React",
+      "talkingPoints": [
+        "React 19 declared"
+      ],
+      "evidence": [
+        {
+          "path": "package.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Page module",
+      "objective": "Explain Page module",
+      "talkingPoints": [
+        "app/page.tsx"
+      ],
+      "evidence": [
+        {
+          "path": "app/page.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Default export",
+      "objective": "Explain Default export",
+      "talkingPoints": [
+        "Page component"
+      ],
+      "evidence": [
+        {
+          "path": "app/page.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Rendered markup",
+      "objective": "Explain Rendered markup",
+      "talkingPoints": [
+        "Hello in main"
+      ],
+      "evidence": [
+        {
+          "path": "app/page.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "title": "Evidence limits",
+      "objective": "Explain Evidence limits",
+      "talkingPoints": [
+        "Only a greeting is visible"
+      ],
+      "evidence": [
+        {
+          "path": "app/page.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Synthetic mock example. No live AI request."
+  ],
+  "schemaVersion": "1.0",
+  "moduleSummaries": [],
+  "analysisMetadata": {
+    "model": "openai/gpt-oss-20b",
+    "strategy": "direct",
+    "filesAnalyzed": 2,
+    "filesOmitted": 0,
+    "filesPartial": 0,
+    "filteredFiles": 0,
+    "batchesProcessed": 0,
+    "failedBatches": 0,
+    "apiRequests": 1,
+    "retries": 0,
+    "estimatedInputTokens": 1644,
+    "inputTokens": null,
+    "outputTokens": null,
+    "durationMs": 17,
+    "coverage": "full",
+    "ranges": [
+      {
+        "path": "package.json",
+        "startLine": 1,
+        "endLine": 2
+      },
+      {
+        "path": "app/page.tsx",
+        "startLine": 1,
+        "endLine": 2
+      }
+    ],
+    "omittedPaths": [],
+    "partialPaths": []
+  }
+}

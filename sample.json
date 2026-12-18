@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0",
+  "projectName": "demo-web",
+  "description": "Sample site",
+  "languages": [
+    "TypeScript"
+  ],
+  "frameworks": [
+    "Next.js",
+    "Node.js",
+    "React"
+  ],
+  "dependencies": [
+    "next",
+    "react"
+  ],
+  "directoryStructure": [
+    "app"
+  ],
+  "entryPoints": [
+    "app/page.tsx"
+  ],
+  "documentation": [],
+  "configurationFiles": [
+    "package.json"
+  ],
+  "selectedFiles": [
+    {
+      "path": "package.json",
+      "language": null,
+      "size": 91,
+      "reason": "Dependency manifest",
+      "content": "{\"name\":\"demo-web\",\"description\":\"Sample site\",\"dependencies\":{\"next\":\"15\",\"react\":\"19\"}}\r\n"
+    },
+    {
+      "path": "app/page.tsx",
+      "language": "TypeScript",
+      "size": 62,
+      "reason": "Potential entry point",
+      "content": "export default function Page() { return <main>Hello</main> }\r\n"
+    }
+  ],
+  "statistics": {
+    "totalFilesDiscovered": 2,
+    "includedFiles": 2,
+    "excludedFiles": 0,
+    "totalSelectedBytes": 153,
+    "excludedByReason": {},
+    "skippedDirectories": 0,
+    "skippedLinks": 0
+  },
+  "warnings": []
+}

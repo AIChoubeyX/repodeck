@@ -1,0 +1,31 @@
+{
+	"name": "repodeck",
+	"version": "0.1.0",
+	"private": true,
+	"bin": {
+		"repodeck": "dist/index.js"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"build": "tsc",
+		"typecheck": "tsc --noEmit",
+		"test": "npm run build && node --test tests/*.test.cjs",
+		"lint": "biome check src tests package.json tsconfig.json",
+		"format": "biome check --write src tests package.json tsconfig.json",
+		"start": "node dist/index.js",
+		"test:live": "npm run build && node dist/index.js analyze --path ../fixtures/next --inspect --output ../repodeck-live.json"
+	},
+	"dependencies": {
+		"commander": "^13",
+		"gpt-tokenizer": "^3.4.0",
+		"ignore": "^7",
+		"zod": "^4"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2",
+		"@types/node": "^22",
+		"typescript": "^5"
+	}
+}
