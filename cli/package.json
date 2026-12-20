@@ -15,17 +15,17 @@
 		"lint": "biome check src tests package.json tsconfig.json",
 		"format": "biome check --write src tests package.json tsconfig.json",
 		"start": "node dist/index.js",
-		"test:live": "npm run build && node dist/index.js analyze --path ../fixtures/next --inspect --output ../repodeck-live.json"
+		"test:live": "npm run build && node dist/index.js analyze --path ../fixtures/next --inspect --output ../repodeck-live-repeat.json"
 	},
 	"dependencies": {
 		"commander": "^13",
 		"gpt-tokenizer": "^3.4.0",
 		"ignore": "^7",
-		"zod": "^4"
+		"zod": "^4",
+		"typescript": "^5"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2",
-		"@types/node": "^22",
-		"typescript": "^5"
+		"@types/node": "^22"
 	}
 }

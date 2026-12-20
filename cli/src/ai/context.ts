@@ -1,16 +1,18 @@
+import { createHash } from "node:crypto";
 import { analyzer } from "../analyze";
 import { classify, sensitive, skipDir, suspicious } from "../filter";
 import type { Report } from "../report";
-import { cost, request } from "./prompts";
+import { cost, defaultMargin, plannedCost, request } from "./prompts";
 import type { Chunk } from "./schema";
 export const defaults = {
 	maxInput: 4500,
+	tokenMargin: defaultMargin,
 	maxOutput: 3200,
 	maxBatches: 4,
 	maxRequests: 8,
 	maxTotal: 30000,
 };
-export type Limits = typeof defaults;
+export type Limits = typeof defaults & { maxTotalOutput?: number };
 export class Problem extends Error {}
 export function unsafe(text: string, key: string) {
 	return (
@@ -19,7 +21,12 @@ export function unsafe(text: string, key: string) {
 		Boolean(key && text.includes(key))
 	);
 }
-export function prepare(report: Report, limits: Limits, key = "") {
+export function prepare(
+	report: Report,
+	limits: Limits,
+	key: string | string[] = "",
+) {
+	const keys = Array.isArray(key) ? key : [key];
 	const { maxInput, maxOutput, maxTotal, maxRequests, maxBatches } = limits;
 	if (maxInput + maxOutput > 131072 || maxOutput > 65536)
 		throw new Problem("Reduce input or output to fit the model window.");
@@ -40,8 +47,10 @@ export function prepare(report: Report, limits: Limits, key = "") {
 						sensitive.test(p) ||
 						skipDir.test(p),
 				) ||
-				unsafe(path, key) ||
-				unsafe(content, key) ||
+				unsafe(path, "") ||
+				unsafe(content, "") ||
+				keys.some((k) => k && (path.includes(k) || content.includes(k))) ||
+				/AIza[\w-]{25,}/.test(path + content) ||
 				content.includes("\0") ||
 				!content.trim() ||
 				(/"schemaVersion"/.test(content) &&
@@ -60,6 +69,18 @@ export function prepare(report: Report, limits: Limits, key = "") {
 		);
 	const filtered = report.selectedFiles.length - files.length;
 	const lengths = new Map(files.map((f) => [f.path, f.lines.length]));
+	const fingerprint = createHash("sha256")
+		.update(
+			JSON.stringify(
+				files
+					.map((f) => [
+						f.path,
+						createHash("sha256").update(f.lines.join("\n")).digest("hex"),
+					])
+					.sort(([a], [b]) => (a ?? "").localeCompare(b ?? "", "en")),
+			),
+		)
+		.digest("hex");
 	const seen = new Set<string>();
 	const unique = files.filter((f) => {
 		const text = f.lines.join("\n");
@@ -100,7 +121,7 @@ export function prepare(report: Report, limits: Limits, key = "") {
 	const cap = Math.min(maxInput, maxTotal);
 	const direct =
 		all.reduce((n, c) => n + c.content.length, 0) < cap * 12 &&
-		cost(request("direct", all, true)) <= cap;
+		plannedCost("direct", all, limits.tokenMargin) <= cap;
 	const batches: Chunk[][] = [];
 	if (direct) batches.push(all);
 	else {
@@ -115,8 +136,8 @@ export function prepare(report: Report, limits: Limits, key = "") {
 				)
 			: 1;
 		if (
-			cost(request(stage, [], true)) >= cap ||
-			(multi && cost(request("aggregate", [], true)) >= cap)
+			plannedCost(stage, [], limits.tokenMargin) >= cap ||
+			(multi && plannedCost("aggregate", [], limits.tokenMargin) >= cap)
 		)
 			throw new Problem(
 				"Increase --max-input or --max-total to fit analysis instructions.",
@@ -137,7 +158,7 @@ export function prepare(report: Report, limits: Limits, key = "") {
 					const c = make(f, start, end);
 					if (
 						c.content.length <= cap * 12 &&
-						cost(request(stage, [...current, c], true)) <= cap
+						plannedCost(stage, [...current, c], limits.tokenMargin) <= cap
 					)
 						lo = end;
 					else hi = end - 1;
@@ -166,8 +187,18 @@ export function prepare(report: Report, limits: Limits, key = "") {
 		);
 	const stage =
 		direct || maxRequests === 1 || maxTotal < 2 * maxInput ? "direct" : "batch";
-	const estimates = batches.map((b) => cost(request(stage, b)));
-	return { batches, stage, estimates, filtered, lengths, limits } as const;
+	const estimates = batches.map((b) =>
+		cost(request(stage, b), limits.tokenMargin),
+	);
+	return {
+		fingerprint,
+		batches,
+		stage,
+		estimates,
+		filtered,
+		lengths,
+		limits,
+	} as const;
 }
 export type Plan = ReturnType<typeof prepare>;
 export function coverage(plan: Plan, chunks: Chunk[]) {

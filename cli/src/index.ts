@@ -67,13 +67,31 @@ Frameworks and runtimes  ${report.frameworks.join(", ") || "Unknown"}`);
 	});
 cli
 	.command("analyze")
-	.description("Review source and optionally send approved context to Groq")
+	.description("Review and approve free AI destinations")
 	.option("-p, --path <directory>", "project directory")
+	.option("--basic", "Local deterministic intelligence only")
+	.option(
+		"--providers <list>",
+		"Ordered choices: groq,groq-alt,qwen,gemini",
+		"groq",
+	)
+	.option("--public-source", "Public and free of personal or sensitive data")
 	.option("--report <file>", "Phase 1 JSON report")
 	.option("-o, --output <file>", "new intelligence JSON file")
 	.option("--dry-run", "plan locally without requests")
 	.option("--inspect", "print prepared source messages locally")
+	.option(
+		"--token-margin <percent>",
+		"input safety margin (%)",
+		positive,
+		ai.tokenMargin,
+	)
 	.option("--max-input <tokens>", "per request input", positive, ai.maxInput)
+	.option(
+		"--max-total-output <tokens>",
+		"combined completion ceilings",
+		positive,
+	)
 	.option("--max-output <tokens>", "per request output", positive, ai.maxOutput)
 	.option("--max-batches <count>", "source batch cap", positive, ai.maxBatches)
 	.option("--max-requests <count>", "all attempts", positive, ai.maxRequests)

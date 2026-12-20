@@ -1,10 +1,37 @@
+# Credentials and machine-specific configuration
+.env*
+!.env.example
+*.pem
+*.key
+
+# Installed dependencies, builds and test output
 node_modules/
 dist/
 coverage/
-.env*
 *.tsbuildinfo
-repodeck*.json
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.log
 
-!.env.example
+# Local RepoDeck scans, AI outputs and benchmark runs
+/.repodeck-local/
+/benchmark-*/
+/cli/benchmark-*/
+/PHASE[0-9]*.md
+repodeck*.json
 *-report.json
 analysis.json
+/analysis-*.json
+/cli/analysis-*.json
+/intelligence*.json
+/cli/intelligence*.json
+
+# Local tooling and editor state
+/AGENTS.md
+/.github/modernize/.runtime/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

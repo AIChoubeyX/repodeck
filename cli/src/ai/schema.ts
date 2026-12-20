@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { metricLabel } from "./facts";
 
 const str = z.string().trim().min(1);
 const line = z.number().int().positive();
@@ -68,15 +69,66 @@ export const project = z.strictObject({
 			}),
 		)
 		.min(8)
-		.max(12),
+		.max(12)
+		.optional(),
 	limitations: z.array(str),
+});
+export const factSchema = z.strictObject({
+	id: str.optional(),
+	kind: z.enum([
+		"symbol",
+		"import",
+		"language",
+		"framework",
+		"dependency",
+		"package",
+		"entry",
+		"configuration",
+		"route",
+		"schema",
+		"behavior",
+		"metric",
+	]),
+	name: z.string(),
+	evidence: reference,
 });
 const count = z.number().int().nonnegative();
 export const intelligence = project.extend({
+	detectedFacts: z.array(factSchema).optional(),
 	schemaVersion: z.literal("1.0"),
 	moduleSummaries: z.array(moduleSchema),
 	analysisMetadata: z.strictObject({
 		model: str,
+		mode: z.enum(["basic", "ai", "partial"]).optional(),
+		unavailable: z.array(str).optional(),
+		behaviorCoverage: z
+			.strictObject({ identified: count, represented: count })
+			.optional(),
+		provider: str.optional(),
+		repositoryFingerprint: str.optional(),
+		cacheIdentity: str.optional(),
+		attempts: z
+			.array(
+				z.strictObject({
+					provider: str,
+					model: str,
+					stage: str,
+					mode: str,
+					estimatedInput: count,
+					input: count.nullable(),
+					output: count.nullable(),
+					durationMs: count,
+					valid: z.boolean(),
+					failure: str.nullable(),
+					requestId: str.optional(),
+					finishReason: str.optional(),
+					reasoning: count.optional(),
+					retry: z.boolean().optional(),
+				}),
+			)
+			.optional(),
+		responseModes: z.array(z.enum(["json_schema", "json_object"])).optional(),
+		budgetedInputTokens: count.optional(),
 		strategy: z.enum(["direct", "hierarchical"]),
 		filesAnalyzed: count,
 		filesOmitted: count,
@@ -127,15 +179,20 @@ export function validate<T extends typeof moduleSchema | typeof project>(
 			(allowed && !allowed.some(within))
 		)
 			throw Error("Invalid evidence");
-		return chunk.content
+		const snippet = chunk.content
 			.split("\n")
 			.slice(ref.startLine - chunk.startLine, ref.endLine - chunk.startLine + 1)
 			.join("\n");
+		if (!snippet.trim()) throw Error("Invalid evidence");
+		return snippet;
 	}
 	references(result).forEach(source);
 	for (const metric of result.evaluationMetrics) {
 		if (
-			!/\d/.test(metric.quote) ||
+			!metricLabel.test(metric.quote) ||
+			/^(?:(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*)?[+-]?\d+(?:\.\d+)?;?$/.test(
+				metric.quote,
+			) ||
 			!metric.evidence.some((r) => source(r).includes(metric.quote))
 		)
 			throw Error("Unsupported metric");
