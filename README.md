@@ -1,5 +1,7 @@
 # RepoDeck
 
+See the [intelligence report contract](INTELLIGENCE.md) for ranked local findings, AI provenance, source coverage and review requirements.
+
 ## Repository layout
 
 RepoDeck currently runs in a terminal. The command-line interface in `cli/src/index.ts` calls the local scanner and report builder in `cli/src/`. The code in `cli/src/ai/` prepares evidence, checks permissions, calls approved providers and validates their answers. There is no separate web frontend or hosted backend yet.

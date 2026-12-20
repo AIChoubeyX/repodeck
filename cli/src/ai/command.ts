@@ -257,7 +257,19 @@ function save(result: Awaited<ReturnType<typeof analyze>>, options: Options) {
 		m.failedBatches,
 		"failed batches.",
 	);
-	console.log("Local findings", result.detectedFacts?.length ?? 0);
+	console.log(
+		"Local findings",
+		result.detectedFacts?.length ?? 0,
+		"Review groups",
+		m.reviewGroups?.length ?? 0,
+	);
+	if (m.reviewGroups)
+		console.log(
+			"Top local groups",
+			JSON.stringify(
+				m.reviewGroups.slice(0, 5).map((g) => [g.category, g.title]),
+			),
+		);
 	console.log("Overview", JSON.stringify(result.overview.description));
 	console.log(
 		"Features",

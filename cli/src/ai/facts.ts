@@ -179,6 +179,7 @@ export function reconcile(r: Project, chunks: Chunk[], summaries: Summary[]) {
 			)
 		)
 			r.technologyStack.push({
+				origin: "local",
 				name: f.name,
 				status: f.kind === "dependency" ? "installed" : "inferred",
 				description:
@@ -209,6 +210,7 @@ export function reconcile(r: Project, chunks: Chunk[], summaries: Summary[]) {
 			)
 		) {
 			target.push({
+				origin: "local",
 				name: f.name,
 				description: "Source pattern detected. Runtime behavior is unverified.",
 				status: "inferred",

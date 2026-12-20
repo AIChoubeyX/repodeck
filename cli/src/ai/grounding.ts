@@ -1,5 +1,12 @@
 import type { Chunk, Ref } from "./schema";
-export class Diagnostic extends Error {}
+export class Diagnostic extends Error {
+	constructor(
+		reason: string,
+		readonly needed = "implementation",
+	) {
+		super(reason);
+	}
+}
 
 const manifest =
 	/(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml)$/i;
@@ -8,7 +15,10 @@ const metric =
 	/\b(?:accuracy|latency|coverage|precision|recall|f1|throughput|auc|rmse|mae|performance|scalability|speedup|faster|requests per second|rps|benchmark|score)\b/i;
 const number = /(?<![\w.])-?\d+(?:\.\d+)?(?!\w)/g;
 function reject(): never {
-	throw new Diagnostic("unverified_metric");
+	throw new Diagnostic(
+		"unverified_metric",
+		"numeric declaration or calculation",
+	);
 }
 function equal(x: number, y: number) {
 	return Math.abs(x - y) < 1e-8;
@@ -159,6 +169,15 @@ export function ground(
 	chunks: Chunk[],
 	security = false,
 ) {
+	if (
+		/\b(?:incorrect\w*|should instead|is a mistake|is a security issue|improperly|leads to (?:a )?(?:failure|corruption)|causes? (?:a )?(?:failure|corruption)|violates?|is invalid|defective|is faulty|is reversed|data leakage|out of order|bad practice|mismatch\w*|wrong(?:ly)?|erroneous\w*|bugs?|defects?|flaws?|broken|vulnerab\w*|unsafe|misus\w*|misconfigur\w*|crash\w*|fails? to|should (?:be|use)|must (?:be changed|instead)|security risks?|exploitable|caus(?:es|ing) .*errors?|improper\w*|invalid implementation|not correct|reversed order)\b/i.test(
+			text,
+		)
+	)
+		throw new Diagnostic(
+			"unsolicited_diagnosis",
+			"descriptive implementation only",
+		);
 	const parts = refs.map((r) => {
 		const c = chunks.find(
 			(x) =>
@@ -200,7 +219,7 @@ export function ground(
 				),
 		)
 	)
-		throw new Diagnostic("unsupported_technology");
+		throw new Diagnostic("unsupported_technology", "technology declaration");
 	checkNumbers(text, code, declarations);
 	for (const m of text.matchAll(
 		/\b(GET|POST|PATCH|PUT|DELETE)\s+[\x60\x27"]?(\/[\w:/.-]*)/gi,
@@ -216,29 +235,35 @@ export function ground(
 						['"', "\x27", "\x60"].some((q) => line.includes(q + path + q)),
 				)
 		)
-			throw new Diagnostic("incompatible_evidence");
+			throw new Diagnostic("incompatible_evidence", "route registration");
 	}
 
 	for (const m of text.matchAll(
 		/\b(GET|POST|PATCH|PUT|DELETE)\s+(?:request|handler|route|endpoint)\b/gi,
 	)) {
 		if (!code.toLowerCase().includes(`.${m[1]?.toLowerCase()}(`))
-			throw new Diagnostic("incompatible_evidence");
+			throw new Diagnostic("incompatible_evidence", "route registration");
 	}
 	for (const m of text.matchAll(
 		/\b(?:used by|called by|invoked by)\s+[\x60\x27"]?(\w+)/gi,
 	)) {
 		if (m[1] && !code.includes(m[1]))
-			throw new Diagnostic("incompatible_evidence");
+			throw new Diagnostic("incompatible_evidence", "use site");
 	}
-	function requireEvidence(trigger: RegExp, support: RegExp, body = code) {
+	function requireEvidence(
+		trigger: RegExp,
+		support: RegExp,
+		body = code,
+		needed = "implementation",
+	) {
 		if (trigger.test(text) && !support.test(body))
-			throw new Diagnostic("incompatible_evidence");
+			throw new Diagnostic("incompatible_evidence", needed);
 	}
 	requireEvidence(
 		/dependencies|dependency|requirements\.txt|package\.json|declared in|declares (?:packages|libraries)/i,
 		/\S/,
 		declarations,
+		"dependency manifest",
 	);
 	requireEvidence(
 		/\b(?:handler|endpoint|route|workflow|validates?|renders?|queries|retrieves?|updates?|trains?|loads?|database|in.memory|initializes?)\b/i,
@@ -247,15 +272,30 @@ export function ground(
 	requireEvidence(
 		/in.memory|(?:database|sqlite|db).{0,32}(?:initializ|startup|created|open)|(?:initializ|startup|opens?).{0,40}(?:database|sqlite|db)/i,
 		/new\s+(?:\w+\.)?(?:Database|Client)\s*\(|\.connect\s*\(|createConnection\s*\(/i,
+		code,
+		"database initialization",
 	);
 	requireEvidence(
 		/\b(?:SQL|query|database)\b/i,
 		/\b(?:select|update|insert|delete|create|db|database|sql|sqlite|query|connect)\b/i,
 	);
-	requireEvidence(/in.memory/i, /:memory:|mode=memory/i);
+	requireEvidence(
+		/in.memory/i,
+		/:memory:|mode=memory/i,
+		code,
+		"database initialization",
+	);
+	requireEvidence(
+		/\bExpress\b/i,
+		/\bexpress\b/i,
+		source,
+		"framework declaration",
+	);
 	requireEvidence(
 		/configurable|user.configured|environment variable/i,
 		/process\.env|os\.(?:environ|getenv)|config(?:\.|\[)|argparse/i,
+		code,
+		"configuration input",
 	);
 	requireEvidence(
 		/authenticat|authoriz|access control|permissions?|jwt|oauth/i,
@@ -295,7 +335,10 @@ export function ground(
 			code,
 		)
 	)
-		throw new Diagnostic("unsupported_security");
+		throw new Diagnostic(
+			"unsupported_security",
+			"explicit security implementation",
+		);
 	const interpretation = text.replace(
 		/\b(?:parameteri[sz]ed|bound) (?:inputs|parameters|queries) to prevent (?:sql )?injection/gi,
 		(phrase) =>
@@ -308,5 +351,5 @@ export function ground(
 			interpretation,
 		)
 	)
-		throw new Diagnostic("unsupported_inference");
+		throw new Diagnostic("unsupported_inference", "observed behavior");
 }

@@ -7,6 +7,7 @@ import { reconcile } from "./facts";
 import { assertEligible, checkPublic } from "./policy";
 import { cost, plannedCost, request, type Stage } from "./prompts";
 import { provider, Router, type Transport } from "./providers";
+import { prioritize } from "./review";
 import {
 	type Chunk,
 	intelligence,
@@ -121,6 +122,7 @@ export async function analyze(
 				if (!(error instanceof Failure) || error.category === "policy")
 					throw error;
 				failure = error;
+				if (draft.stop) break;
 				if (error.category === "budget") continue;
 				if (error.category !== "validation") router.block(active, error);
 				if (routes.length > 1)
@@ -146,7 +148,13 @@ export async function analyze(
 			while (true) {
 				signal?.throwIfAborted();
 				active = route;
-				const body = request(stage, data, correction, draft.missing);
+				const body = request(
+					stage,
+					data,
+					correction,
+					draft.missing,
+					draft.hints,
+				);
 				const margin =
 					route.provider === "gemini"
 						? Math.max(55, limits.tokenMargin)
@@ -248,6 +256,10 @@ export async function analyze(
 						last = route;
 						return value;
 					} catch (cause) {
+						if (draft.hints.length)
+							entry.rejections = draft.hints.map(
+								({ subject, reason, needed }) => ({ subject, reason, needed }),
+							);
 						if (draft.usable) last = route;
 						entry.failure =
 							cause instanceof Diagnostic ? cause.message : "invalid_evidence";
@@ -273,8 +285,14 @@ export async function analyze(
 					if (error.delay !== undefined && error.delay > 120000) throw error;
 					if (
 						error.correct &&
+						!draft.stop &&
 						!correction &&
-						fits(cost(request(stage, data, true, draft.missing), margin))
+						fits(
+							cost(
+								request(stage, data, true, draft.missing, draft.hints),
+								margin,
+							),
+						)
 					) {
 						if (router.scores.correction) {
 							route =
@@ -396,6 +414,8 @@ export async function analyze(
 			mode:
 				unavailable.length || stats.coverage === "partial" ? "partial" : "ai",
 			unavailable,
+			reviewGroups: prioritize(detectedFacts),
+			localRanges: coverage(plan, batches.flat()).ranges,
 			behaviorCoverage: representation(result, detectedFacts),
 			provider: provider(last).id,
 			model: last.model,
@@ -469,6 +489,8 @@ export function basic(plan: Plan, attempts: Attempt[] = [], durationMs = 0) {
 			...coverage(plan, chunks),
 			mode: "basic",
 			unavailable: ["AI overview", "AI findings"],
+			reviewGroups: prioritize(detectedFacts),
+			localRanges: coverage(plan, chunks).ranges,
 			behaviorCoverage: representation(result, detectedFacts),
 			provider: "local",
 			model: "none",

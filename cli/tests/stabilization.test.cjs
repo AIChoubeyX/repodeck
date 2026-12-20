@@ -57,7 +57,13 @@ async function orders(limits = {}, bad = "partial", policy = {}) {
 				: "Combines quantities by SKU",
 			ids,
 		};
-		const invalid = { ...row, name: "Risk", text: "Guarantees 99% accuracy" };
+		const invalid = {
+			...row,
+			name: "Member pricing",
+			text: "Members get a 10% discount with 99% accuracy",
+		};
+		if (calls.length === 2 && b.response_format.type === "json_object")
+			return reply({ findings: [{ ...row, name: invalid.name }] });
 		return reply({
 			findings:
 				calls.length === 1 && bad === "partial" ? [row, invalid] : [row],

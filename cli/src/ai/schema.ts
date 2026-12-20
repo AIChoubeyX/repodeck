@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { metricLabel } from "./facts";
+import { groupSchema } from "./review";
 
 const str = z.string().trim().min(1);
 const line = z.number().int().positive();
@@ -13,6 +14,7 @@ const evidence = z.array(reference).min(1);
 const claim = z.strictObject({
 	name: str,
 	description: str,
+	origin: z.enum(["ai", "uncertain", "local"]).optional(),
 	status: z.enum([
 		"implemented",
 		"documented",
@@ -99,6 +101,8 @@ export const intelligence = project.extend({
 	moduleSummaries: z.array(moduleSchema),
 	analysisMetadata: z.strictObject({
 		model: str,
+		reviewGroups: z.array(groupSchema).optional(),
+		localRanges: z.array(reference).optional(),
 		mode: z.enum(["basic", "ai", "partial"]).optional(),
 		unavailable: z.array(str).optional(),
 		behaviorCoverage: z
@@ -120,6 +124,9 @@ export const intelligence = project.extend({
 					durationMs: count,
 					valid: z.boolean(),
 					failure: str.nullable(),
+					rejections: z
+						.array(z.strictObject({ subject: str, reason: str, needed: str }))
+						.optional(),
 					requestId: str.optional(),
 					finishReason: str.optional(),
 					reasoning: count.optional(),
