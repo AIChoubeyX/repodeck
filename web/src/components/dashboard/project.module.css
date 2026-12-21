@@ -1,0 +1,298 @@
+.project,
+.connection {
+  overflow-wrap: anywhere;
+  color: #f5f4fb;
+  font-size: 14px;
+}
+.project h1,
+.confirm h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 9px 0 26px;
+}
+.label,
+.project h2,
+.project summary,
+.identity,
+.buttons,
+.check,
+.diagram {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.label {
+  font: 12px var(--rd-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--rd-lilac);
+}
+.columns,
+.overview,
+.project fieldset,
+.pair {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.columns {
+  grid-template-columns: minmax(0, 1fr) minmax(370px, 1fr);
+}
+.panel,
+.confirm {
+  min-width: 0;
+  background: #141419;
+  border: 1px solid #2c2c35;
+  border-radius: 15px;
+  padding: clamp(18px, 2vw, 26px);
+}
+.project h2 {
+  font-size: 18px;
+  font-weight: 610;
+  letter-spacing: -0.03em;
+  margin-bottom: 20px;
+}
+.project svg,
+.confirm svg,
+.project li span {
+  color: var(--rd-lilac);
+  flex-shrink: 0;
+}
+.project dl > div {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 10px;
+  padding: 8px 0;
+}
+.project dt,
+.panel p,
+.confirm p,
+.request {
+  color: var(--rd-muted);
+}
+.project dd {
+  font-weight: 500;
+  text-align: right;
+}
+.project li {
+  border-top: 1px solid var(--rd-line);
+  padding: 16px 0;
+  display: flex;
+  gap: 15px;
+  font-weight: 520;
+}
+.project li:last-child {
+  padding-bottom: 0;
+}
+.project li span,
+.project code,
+.request code {
+  font: 13px/1.6 var(--rd-mono);
+}
+.project code,
+.request code {
+  display: block;
+  margin-top: 5px;
+  color: var(--rd-muted);
+}
+.project fieldset {
+  gap: 16px;
+}
+.project label {
+  display: block;
+  font-weight: 510;
+  font-size: 13px;
+  min-width: 0;
+}
+.project input,
+.project select {
+  display: block;
+  width: 100%;
+  font-weight: 420;
+  font-size: 14px;
+  padding: 0 12px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #393943;
+  background: #0e0e12;
+  color: white;
+  margin-top: 6px;
+}
+.select {
+  display: block;
+  position: relative;
+}
+.project select {
+  appearance: none;
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}
+.select svg {
+  position: absolute;
+  right: 11px;
+  top: 14px;
+  pointer-events: none;
+  color: var(--rd-muted);
+}
+.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.project summary {
+  color: #cbbcff;
+  font-size: 13px;
+  width: fit-content;
+}
+.project details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.panel p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.connection {
+  min-height: 100svh;
+  padding: clamp(24px, 7vh, 90px) 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(ellipse at 50% 0%, #251b40, transparent 55%);
+}
+.confirm {
+  margin-top: 32px;
+  width: min(100%, 485px);
+  padding: clamp(22px, 4vw, 36px);
+  box-shadow: 0 16px 46px #0003;
+}
+.confirm h1 {
+  font-size: 27px;
+  margin: 20px 0 10px;
+}
+.confirm p {
+  line-height: 1.6;
+}
+.diagram {
+  width: fit-content;
+  gap: 0;
+}
+.diagram svg {
+  background: #2a2143;
+  border: 1px solid #4a367d;
+  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+}
+.diagram svg:nth-child(2) {
+  padding: 4px;
+  width: 58px;
+  height: 25px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  transform: rotate(90deg);
+}
+.identity {
+  margin: 24px 0 18px;
+  gap: 14px;
+}
+.identity strong {
+  font-weight: 600;
+}
+.request {
+  padding: 14px 16px;
+  border: 1px solid #30303b;
+  background: #0c0c10;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.request code {
+  color: #dbceff;
+  font-size: clamp(12px, 3vw, 15px);
+}
+.check {
+  align-items: flex-start;
+  cursor: pointer;
+  margin: 20px 0 24px;
+}
+.check input {
+  flex: none;
+  accent-color: #7951eb;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+}
+.buttons button {
+  flex: 1;
+  min-width: 0;
+}
+.confirm a {
+  margin-top: 24px;
+}
+.project button:disabled,
+.confirm button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+p.error {
+  color: #ffaaa8;
+  margin-bottom: 14px;
+}
+@media (max-width: 1050px) {
+  .columns {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 450px) {
+  .project dl > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .project dd {
+    text-align: left;
+  }
+  .pair {
+    grid-template-columns: 100%;
+  }
+}
+
+.project .generate {
+  margin-top: 22px;
+  border-top: 1px solid var(--rd-line);
+  padding-top: 22px;
+}
+.project .generate h2,
+.project .generate p {
+  margin: 0;
+}
+.project .choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  line-height: 1.6;
+}
+.choice input {
+  accent-color: #956eef;
+  width: 18px;
+  min-height: 18px;
+  flex: none;
+  margin: 1px 0 0;
+}
+.project .inspect {
+  margin-top: 18px;
+}
+.project summary {
+  cursor: pointer;
+}
+.project .warning {
+  background: #2b2117;
+  color: #ffdaa0;
+  border: 1px solid #614b31;
+  border-radius: 8px;
+  padding: 12px;
+}

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { analyzer } from "../analyze";
 import { classify, sensitive, skipDir, suspicious } from "../filter";
 import type { Report } from "../report";
+import { Problem } from "./problem";
 import { cost, defaultMargin, plannedCost, request } from "./prompts";
 import type { Chunk } from "./schema";
 export const defaults = {
@@ -13,7 +14,8 @@ export const defaults = {
 	maxTotal: 30000,
 };
 export type Limits = typeof defaults & { maxTotalOutput?: number };
-export class Problem extends Error {}
+
+export { Problem };
 export function unsafe(text: string, key: string) {
 	return (
 		suspicious.test(text) ||
@@ -25,6 +27,7 @@ export function prepare(
 	report: Report,
 	limits: Limits,
 	key: string | string[] = "",
+	localOnly = false,
 ) {
 	const keys = Array.isArray(key) ? key : [key];
 	const { maxInput, maxOutput, maxTotal, maxRequests, maxBatches } = limits;
@@ -120,8 +123,9 @@ export function prepare(
 		);
 	const cap = Math.min(maxInput, maxTotal);
 	const direct =
-		all.reduce((n, c) => n + c.content.length, 0) < cap * 12 &&
-		plannedCost("direct", all, limits.tokenMargin) <= cap;
+		localOnly ||
+		(all.reduce((n, c) => n + c.content.length, 0) < cap * 12 &&
+			plannedCost("direct", all, limits.tokenMargin) <= cap);
 	const batches: Chunk[][] = [];
 	if (direct) batches.push(all);
 	else {
@@ -187,9 +191,9 @@ export function prepare(
 		);
 	const stage =
 		direct || maxRequests === 1 || maxTotal < 2 * maxInput ? "direct" : "batch";
-	const estimates = batches.map((b) =>
-		cost(request(stage, b), limits.tokenMargin),
-	);
+	const estimates = localOnly
+		? []
+		: batches.map((b) => cost(request(stage, b), limits.tokenMargin));
 	return {
 		fingerprint,
 		batches,

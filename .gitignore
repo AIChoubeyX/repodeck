@@ -3,12 +3,26 @@
 !.env.example
 *.pem
 *.key
+GOOGLE_APPLICATION_CREDENTIALS.json
+*firebase-adminsdk*.json
 
 # Installed dependencies, builds and test output
 node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+.next/
+/web/next-env.d.ts
+/web/out/
+/web/test-results/
+/web/playwright-report/
+/web/blob-report/
+/web/playwright/.cache/
+.turbo/
+.eslintcache
+.prettier-cache
+.nyc_output/
+*.tsbuildinfo.tmp
 __pycache__/
 *.py[cod]
 .venv/
@@ -27,6 +41,14 @@ analysis.json
 /cli/analysis-*.json
 /intelligence*.json
 /cli/intelligence*.json
+/cli/analysis.json
+/web/analysis.json
+/web/analysis-*.json
+/web/intelligence*.json
+/audit.json
+/cli/audit.json
+*-audit.json
+*.local.json
 
 # Local tooling and editor state
 /AGENTS.md
@@ -35,3 +57,5 @@ analysis.json
 .idea/
 .DS_Store
 Thumbs.db
+*.swp
+*.swo

@@ -2,7 +2,6 @@
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { z } from "zod";
-import { Problem } from "./context";
 import {
 	assertEligible,
 	deadline,
@@ -11,6 +10,7 @@ import {
 	resetMs,
 	safeId,
 } from "./policy";
+import { Problem } from "./problem";
 import type { request } from "./prompts";
 export type Config = {
 	model: string;
@@ -25,7 +25,7 @@ export type Config = {
 };
 export function settings(env = process.env) {
 	const path = resolve(__dirname, "../../../.env");
-	let local: NodeJS.ProcessEnv = {};
+	let local: Record<string, string | undefined> = {};
 	if (lstatSync(path, { throwIfNoEntry: false })?.isFile())
 		local = parseEnv(readFileSync(path, "utf8"));
 	const model = env.GROQ_MODEL ?? local.GROQ_MODEL ?? "openai/gpt-oss-20b";

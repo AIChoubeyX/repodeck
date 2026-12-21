@@ -1,5 +1,6 @@
 import type { Config } from "./client";
-import { type Plan, Problem } from "./context";
+import type { Plan } from "./context";
+import { Problem } from "./problem";
 export const qwen = "qwen/qwen3.8-27b";
 export const small = "openai/gpt-oss-20b",
 	large = "openai/gpt-oss-120b",

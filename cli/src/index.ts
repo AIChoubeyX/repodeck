@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { Command, InvalidArgumentError } from "commander";
 import { run } from "./ai/command";
 import { defaults as ai, Problem } from "./ai/context";
+import { init, preview } from "./init";
 import { defaults, scan } from "./scan";
 
 function positive(value: string) {
@@ -109,6 +110,33 @@ cli
 				error instanceof Problem
 					? error.message
 					: "Analysis failed. Check configuration, input and permissions.",
+			);
+			process.exitCode = 1;
+		}
+	});
+cli
+	.command("init")
+	.description("Connect a repository after browser approval and local review")
+	.option("-p, --path <directory>", "repository folder", ".")
+	.option(
+		"--server <origin>",
+		"trusted RepoDeck website",
+		"http://localhost:3000",
+	)
+	.option("--audit <file>", "write local diagnostics only and exit")
+	.action(async ({ path, server, audit }) => {
+		try {
+			if (audit) {
+				preview(path, audit);
+				console.log("Local audit created. No network requests.");
+				return;
+			}
+			await init(path, server);
+		} catch (error) {
+			console.error(
+				error instanceof Problem
+					? error.message
+					: "Connection failed. Check the server and readable repository files.",
 			);
 			process.exitCode = 1;
 		}

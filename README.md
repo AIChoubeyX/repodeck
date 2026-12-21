@@ -1,10 +1,12 @@
 # RepoDeck
 
+Start with the [presentation generation guide](docs/PHASE5.md) for setup, migration order, consent, credit accounting and testing. Run `repodeck init` from your repository after installing the CLI. The [workspace guide](docs/PHASE4.md) covers the device protocol. Direct editing and exports are planned.
+
 See the [intelligence report contract](INTELLIGENCE.md) for ranked local findings, AI provenance, source coverage and review requirements.
 
 ## Repository layout
 
-RepoDeck currently runs in a terminal. The command-line interface in `cli/src/index.ts` calls the local scanner and report builder in `cli/src/`. The code in `cli/src/ai/` prepares evidence, checks permissions, calls approved providers and validates their answers. There is no separate web frontend or hosted backend yet.
+See the [website setup and architecture](docs/PHASE3.md) for the Next.js application in `web/` and the database migration in `supabase/`. The command-line interface in `cli/src/index.ts` calls the local scanner and report builder in `cli/src/`. The code in `cli/src/ai/` prepares evidence, checks permissions, calls approved providers and validates their answers.
 
 - `cli/tests/` contains automated tests.
 - `fixtures/` contains small sample projects for testing, including example websites and APIs.

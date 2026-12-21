@@ -1,0 +1,349 @@
+.metrics,
+.empty,
+.guide aside,
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 36px;
+  padding: 22px 0;
+  row-gap: 18px;
+}
+.metrics div {
+  flex: 1;
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.metrics div:first-child {
+  border: 0;
+}
+.metrics dt,
+.row p {
+  color: var(--soft);
+  font-size: 13px;
+}
+.metrics dd {
+  font-size: 30px;
+  font-weight: 560;
+  letter-spacing: -0.04em;
+}
+.metrics div:nth-last-child(-n + 2) dd,
+.row > svg,
+.branch,
+.guide svg,
+.guide strong,
+.guide code {
+  color: var(--violet);
+}
+.toolbar,
+.tabs,
+.toolbar label,
+.command,
+.command button,
+.branch,
+.row,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar {
+  margin-bottom: 20px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.tabs {
+  gap: 22px;
+  margin-right: auto;
+}
+.tabs button {
+  padding: 12px 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 560;
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.toolbar button:hover,
+.command button:hover,
+.row button:hover,
+.guide summary:hover {
+  color: white;
+}
+.toolbar label,
+.toolbar select,
+.dialog input {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  height: 40px;
+}
+.toolbar input {
+  width: 180px;
+  min-width: 0;
+  color: white;
+}
+.toolbar input::placeholder {
+  color: var(--soft);
+}
+.toolbar select {
+  color: #ddd;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 46px 18px;
+  background:
+    radial-gradient(ellipse 38% 95% at 50% 0%, #261e40, transparent),
+    var(--panel);
+}
+.branch {
+  gap: 0;
+  margin-bottom: 10px;
+}
+.branch svg:first-child,
+.branch svg:last-child {
+  background: #221e33;
+  border: 1px solid #463c63;
+  border-radius: 11px;
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+}
+.branch svg:nth-child(2) {
+  margin: 0 6px;
+}
+.branch:before,
+.branch:after {
+  content: "";
+  width: 40px;
+  height: 1px;
+  background: #75609f;
+}
+.branch:before {
+  order: 1;
+}
+.branch svg:nth-child(2) {
+  order: 2;
+}
+.branch:after {
+  order: 3;
+}
+.branch svg:last-child {
+  order: 4;
+}
+.command {
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid #373441;
+  border-radius: 9px;
+  background: #0b0b11;
+  text-align: left;
+  max-width: 100%;
+}
+.empty .command {
+  width: min(320px, 100%);
+}
+.command pre {
+  color: #e1d9ff;
+  line-height: 1.9;
+  font-size: 14px;
+  user-select: all;
+}
+.command button {
+  color: var(--violet);
+  font-size: 12px;
+  gap: 7px;
+}
+.row {
+  border-top: 1px solid var(--line);
+  padding: 24px 12px;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.row div:first-of-type {
+  flex: 1;
+}
+.row div:nth-of-type(2) {
+  flex-basis: 210px;
+}
+.row p {
+  margin-top: 5px;
+}
+.row a {
+  min-width: 122px;
+}
+.row button {
+  padding: 10px;
+  color: var(--soft);
+}
+.row button:last-child:hover {
+  color: #ff9292;
+}
+.dialog {
+  margin: auto;
+  width: min(92%, 410px);
+  padding: 28px;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop {
+  background: #000b;
+}
+.dialog form {
+  display: grid;
+  gap: 22px;
+}
+.dialog input {
+  width: 100%;
+}
+.dialog footer {
+  justify-content: flex-end;
+  gap: 22px;
+}
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+  gap: 7%;
+  align-items: start;
+}
+.guide ol {
+  counter-reset: step;
+}
+.guide li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 54px;
+  padding-bottom: 30px;
+}
+.guide li:before {
+  content: "0" counter(step);
+  position: absolute;
+  left: 0;
+  top: -4px;
+  color: var(--violet);
+  font: 14px/34px monospace;
+  text-align: center;
+  width: 36px;
+  border: 1px solid #473d62;
+  border-radius: 50%;
+  background: #201a32;
+}
+.guide li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 32px;
+  bottom: 4px;
+  width: 1px;
+  background: #473d62;
+}
+.guide p {
+  margin: 12px 0 18px;
+  line-height: 1.75;
+}
+.guide aside {
+  padding: 26px;
+}
+.guide aside h2:nth-of-type(2) {
+  margin: 28px 0 14px;
+}
+.guide details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.guide summary {
+  cursor: pointer;
+  color: #dbdae7;
+}
+@media (max-width: 860px) {
+  .toolbar,
+  .row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tabs {
+    width: 100%;
+  }
+  .toolbar label {
+    flex: 1;
+    min-width: 0;
+  }
+  .toolbar input {
+    width: 100%;
+  }
+  .row div:first-of-type {
+    flex-basis: 80%;
+  }
+  .row div:nth-of-type(2) {
+    margin-right: auto;
+  }
+  .metrics div {
+    padding: 0 12px;
+  }
+  .guide {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .metrics div {
+    flex-basis: 33%;
+  }
+  .metrics div:nth-child(4) {
+    border: 0;
+  }
+  .metrics div:first-child dt {
+    font-size: 0;
+  }
+  .metrics div:first-child dt:after {
+    content: "Total";
+    font-size: 12px;
+  }
+  .metrics dd {
+    font-size: 24px;
+  }
+  .metrics dt,
+  .row p,
+  .toolbar {
+    font-size: 12px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .toolbar label,
+  .toolbar select {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .row div:nth-of-type(2) {
+    flex-basis: 100%;
+  }
+  .row a {
+    margin-right: auto;
+  }
+  .guide li {
+    padding-left: 42px;
+  }
+  .guide li:not(:last-child):after {
+    display: none;
+  }
+  .guide .command {
+    margin-left: -42px;
+    max-width: none;
+  }
+  .empty {
+    padding: 30px 10px;
+  }
+}

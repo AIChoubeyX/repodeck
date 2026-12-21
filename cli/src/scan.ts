@@ -16,6 +16,11 @@ type Candidate = NonNullable<ReturnType<typeof classify>>;
 export function scan(
 	target: string,
 	options: Partial<typeof defaults> = {},
+	hooks?: {
+		inspect?: (path: string, content: string) => void;
+		exclude?: (path: string, reason: string) => void;
+		order?: Map<string, number>;
+	},
 ): Report {
 	const limits = { ...defaults, ...options };
 	const root = resolve(target);
@@ -47,7 +52,9 @@ export function scan(
 	};
 	const candidates: Candidate[] = [];
 	const warnings = new Set<string>();
+	let currentPath = "";
 	function exclude(reason: string) {
+		hooks?.exclude?.(currentPath, reason);
 		stats.excludedFiles++;
 		stats.excludedByReason[reason] = (stats.excludedByReason[reason] ?? 0) + 1;
 	}
@@ -94,6 +101,7 @@ export function scan(
 					warnings.add("Skipped an unreadable directory or ignore file.");
 				}
 			} else if (entry.isFile()) {
+				currentPath = path;
 				stats.totalFilesDiscovered++;
 				if (ignored) {
 					exclude("ignored");
@@ -111,13 +119,18 @@ export function scan(
 	}
 	walk("", []);
 	candidates.sort(
-		(a, b) => a.priority - b.priority || (a.path < b.path ? -1 : 1),
+		(a, b) =>
+			(hooks?.order?.get(a.path) ?? Infinity) -
+				(hooks?.order?.get(b.path) ?? Infinity) ||
+			a.priority - b.priority ||
+			(a.path < b.path ? -1 : 1),
 	);
 	const analysis = analyzer(report);
 	const languages = new Set<string>();
 	const dirs = new Set<string>();
 	for (const item of candidates) {
 		const { path, language, reason } = item;
+		currentPath = path;
 		let bytes: Buffer;
 		try {
 			const file = join(root, path);
@@ -160,6 +173,7 @@ export function scan(
 			);
 			continue;
 		}
+		hooks?.inspect?.(path, content);
 		analysis.inspect(path, content);
 		if (language) languages.add(language);
 		if (item.entry) report.entryPoints.push(path);
