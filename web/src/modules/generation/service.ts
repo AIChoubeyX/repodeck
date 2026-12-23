@@ -1,3 +1,4 @@
+import { assess } from "./quality";
 import { z } from "zod";
 import { project, config } from "@/modules/projects/schema";
 import {
@@ -94,6 +95,7 @@ export async function generate(
       }
     }
     const document = assemble(a, source, slides, evidence);
+    assess(plan, slides, document);
     const result = await operation("finish", {
       updated,
       document,

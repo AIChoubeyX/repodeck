@@ -9,6 +9,7 @@ import { defaults, Problem, prepare, unsafe } from "./ai/context";
 import { basic } from "./ai/intelligence";
 import { sensitive } from "./filter";
 import { publicPath, select } from "./selection";
+import { intelligence, operations, suspect } from "./semantic";
 
 const safe = (s: string) =>
 	!sensitive.test(s) &&
@@ -16,6 +17,10 @@ const safe = (s: string) =>
 	!/(?:gsk_|gh[pousr]_|AIza|\bsk-|AKIA|[A-Za-z0-9_]{36,})/i.test(s);
 export function preview(path: string, audit?: string) {
 	const { report, rows, links, eligible } = select(path, {}, !!audit);
+	if (!report.selectedFiles.length)
+		throw new Problem(
+			"Presentation ineligible. No safe implementation files. Select an application folder with source code.",
+		);
 	const plan = prepare(report, defaults, "", true);
 	const { detectedFacts = [], analysisMetadata: meta } = basic(plan);
 	const name = basename(resolve(path)).trim();
@@ -38,6 +43,84 @@ export function preview(path: string, audit?: string) {
 		group: string;
 		score: number;
 	}[] = [];
+
+	for (const chunk of plan.batches.flat()) {
+		const row = rows.get(chunk.path);
+		if (!row || !publicPath(chunk.path)) continue;
+		let section = "purpose";
+		for (const [offset, raw] of chunk.content.split("\n").entries()) {
+			const line = raw.trim();
+			if (!line || line.length > 1200 || suspect.test(line)) continue;
+			const record = (title: string, score: number) => {
+				if (!safe(title) || !/^[-\w ./+:#()[\]{}*]{1,120}$/.test(title)) return;
+				candidates.push({
+					title,
+					path: chunk.path,
+					line: chunk.startLine + offset,
+					group: `${row.module} / ${row.category}`,
+					score,
+				});
+			};
+			if (row.category === "Documentation") {
+				if (line.startsWith("#")) {
+					const keys: Record<string, RegExp> = {
+						planned: /future|roadmap|planned/,
+						problem: /problem|motivation/,
+						users: /audience|users/,
+						limitations: /limitations|constraints/,
+						architecture: /architecture|design/,
+						stack: /technolog|stack/,
+						usage: /setup|usage|install/,
+						features: /features|capabilities/,
+					};
+					section =
+						Object.entries(keys).find(([, re]) =>
+							re.test(line.toLowerCase()),
+						)?.[0] ?? "purpose";
+				} else if (
+					/^[-* ]*[a-z][a-z .,()-]{14,98}$/i.test(line) &&
+					!/(?:https?|www|email|contact|copyright|license|run |install |npm |instructions?|previous|please|you must)/i.test(
+						line,
+					)
+				)
+					record(
+						"Doc " +
+							section +
+							": " +
+							line.replace(/^[-* ]+/, "").replaceAll(",", ""),
+						section === "purpose" ? 124 : 93,
+					);
+				continue;
+			}
+			if (/^(?:#|\/\/|\/\*|\*)/.test(line)) continue;
+			if (/hello[ ,]+world/i.test(line)) record("Hello World", 130);
+			if (/viteLogo|next\.svg|create-react-app|reactLogo/.test(line))
+				record("Framework starter", 130);
+			const comparison =
+				/\bif\s+\w+\[['"]([a-zA-Z_]{2,24})['"]\]\s*==\s*\w+/.exec(line)?.[1];
+			if (comparison) record(`Match rows by ${comparison}`, row.score + 34);
+			const group = /^(\w+)\s*=\s*\w+\[['"]([a-zA-Z_]{2,24})['"]\]/.exec(line);
+			if (
+				group &&
+				chunk.content.includes(`[${group[1]}] = `) &&
+				chunk.content.includes(`.get(${group[1]},`)
+			)
+				record(`Group rows by ${group[2]}`, row.score + 34);
+			const metric = /\b(mean_squared_error|f1_score|accuracy_score)\(/.exec(
+				line,
+			)?.[1];
+			if (metric)
+				record(`Evaluate with ${metric.replaceAll("_", " ")}`, row.score + 32);
+			if (/\bLinearRegression\s*\(/.test(line))
+				record("Estimate the target with linear regression", row.score + 32);
+			for (const [re, title] of operations)
+				if (re.test(line)) record(title, row.score + 30);
+			const name = /(?:^|\s)(?:def|function|fn|func|fun)\s+(\w+)\s*\(/.exec(
+				line,
+			)?.[1];
+			if (name) record(`Declares ${name}`, row.score + 23);
+		}
+	}
 	for (const fact of detectedFacts) {
 		const { path, startLine: line } = fact.evidence;
 		const row = rows.get(path);
@@ -92,7 +175,7 @@ export function preview(path: string, audit?: string) {
 		modules = new Set<string>(),
 		perFile = new Map<string, number>();
 	candidates.sort((a, b) => b.score - a.score);
-	for (const limit of [1, 2, 4]) {
+	for (const limit of [1, 2, 4, 12]) {
 		const turns = new Map<string, number>();
 		for (const item of candidates) {
 			const row = rows.get(item.path);
@@ -240,6 +323,8 @@ type IO = {
 export async function connect(base: string, path: string, io: IO) {
 	origin(base);
 	const payload = preview(path);
+	const review = intelligence(payload);
+	console.log("Presentation eligibility", review.eligibility);
 	console.log(
 		"Selected",
 		payload.coverage.selected,
@@ -322,7 +407,10 @@ export async function init(path: string, server: string) {
 				return r.json();
 			},
 			async confirm(account, payload) {
-				console.log("Review everything that will be stored on", base);
+				console.log(
+					"Review all metadata including any documentation excerpts before sharing with",
+					base,
+				);
 				console.log(JSON.stringify(payload, null, 2));
 				console.log("Authorizing account", account);
 				const rl = createInterface({

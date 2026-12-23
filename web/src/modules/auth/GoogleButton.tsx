@@ -13,6 +13,13 @@ export function GoogleButton({ destination }: { destination: string }) {
       window.location.replace(safeDestination(destination));
     } catch (err) {
       const code = (err as { code?: string })?.code;
+      if (err instanceof Error && err.message === "unavailable") {
+        say(
+          "The server couldn’t verify your Google sign-in. Please try again shortly.",
+        );
+        set(false);
+        return;
+      }
       say(
         code === "auth/popup-closed-by-user" ||
           code === "auth/cancelled-popup-request"

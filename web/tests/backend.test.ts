@@ -77,6 +77,18 @@ test("recent Google ID creates session for verified UID only", async () => {
     400,
   );
 });
+test("Firebase network failures return 503 without granting a session", async () => {
+  const result = await exchange(request(), {
+    ...options,
+    gateway: () => ({
+      ...gateway(),
+      async verifyIdToken() {
+        throw Error("connect EACCES");
+      },
+    }),
+  });
+  assert.deepEqual(result, { status: 503 });
+});
 test("reject stale, unverified, wrong provider and revoked identities", async () => {
   for (const i of [
     { ...identity, auth_time: 1 },

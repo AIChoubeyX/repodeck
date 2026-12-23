@@ -146,3 +146,166 @@ test("one valid provider response persists AI mode and duplicate requests skip t
     });
   assert.equal(calls, 1);
 });
+
+import { intelligence } from "../src/modules/generation/plan";
+import { applyEdit } from "../src/modules/presentation-documents/edit";
+import { assess } from "../src/modules/generation/quality";
+test("Eligibility checks source, groups duplicates and separates misleading documentation", () => {
+  const r = intelligence({
+    ...source,
+    findings: [
+      ...source.findings,
+      ...source.findings,
+      { title: "Doc planned: Export loan history", path: "README.md", line: 1 },
+      { title: "Doc purpose: Fly to Mars", path: "README.md", line: 2 },
+    ],
+  });
+  assert.equal(r.eligibility.status, "eligible");
+  assert.equal(r.features.length, 1);
+  assert.equal(r.documentation[0].status, "planned");
+  assert.equal(r.documentation[1].status, "documented but unverified");
+  assert.doesNotMatch(r.purpose, /Mars|Ignore/);
+  assert.match(r.purpose, /loans/);
+  assert.deepEqual(
+    plan.map((s) => s.type),
+    ["title", "overview", "architecture", "workflow", "conclusion"],
+  );
+});
+test("Ineligible, repeated and unsupported content cannot debit or call AI", async () => {
+  for (const findings of [
+    [],
+    [{ title: "Returns JSX markup", line: 1, path: "page.tsx" }],
+  ]) {
+    const actions: string[] = [];
+    await assert.rejects(
+      generate(
+        { ...settings, mode: "ai" },
+        async (op) => {
+          actions.push(op);
+          return { state: "reserved", project: { ...source, findings } };
+        },
+        async () => {
+          actions.push("AI");
+          return "";
+        },
+      ),
+    );
+    assert.deepEqual(actions, ["reserve", "release"]);
+  }
+  const doc = assemble(settings, source, plan, evidence);
+  for (const text of [
+    "Unverified -> cloud",
+    "Defines Page",
+    "Serves 900 users",
+    plan[1].items[0],
+    "Placeholder",
+  ]) {
+    const changed = structuredClone(plan);
+    changed[2].items = [text];
+    assert.throws(() => assess(plan, changed, doc));
+  }
+  const ops: string[] = [];
+  await assert.rejects(
+    generate(
+      { ...settings, config: { ...settings.config, title: "Placeholder" } },
+      async (op) => {
+        ops.push(op);
+        return { state: "reserved", project: source };
+      },
+      async () => "",
+    ),
+  );
+  assert.deepEqual(ops, ["reserve", "release"]);
+});
+test("Draft edits preserve identity, document persistence and optimistic revision", () => {
+  let d = assemble(settings, source, plan, evidence);
+  const original = d.slides[0];
+  const edit = (
+    operation: Parameters<typeof applyEdit>[1]["operation"],
+    i: number,
+    target?: number,
+  ) =>
+    applyEdit(d, {
+      id: d.id,
+      revision: d.revision,
+      action: "slides",
+      operation,
+      slide: d.slides[i].id,
+      target,
+    });
+  d = edit("before", 0);
+  assert.equal(d.slides[0].type, "blank");
+  d = edit("after", 1);
+  assert.equal(d.slides[2].type, "blank");
+  d = edit("duplicate", 1);
+  assert.notEqual(d.slides[2].id, original.id);
+  assert.notEqual(d.slides[2].elements[0].id, original.elements[0].id);
+  d = edit("move", 1, 4);
+  d = edit("delete", 0);
+  assert.equal(d.slides[3].id, original.id);
+  assert.equal(d.slides[3].elements[0].id, original.elements[0].id);
+  assert.equal(d.revision, 6);
+  assert.deepEqual(documentSchema.parse(JSON.parse(JSON.stringify(d))), d);
+  assert.throws(() =>
+    applyEdit(d, {
+      action: "slides",
+      id: d.id,
+      revision: 1,
+      operation: "delete",
+      slide: original.id,
+    }),
+  );
+});
+
+test("Ten sections require distinct implementation evidence", () => {
+  const rich = project.parse({
+    ...source,
+    findings: [
+      "GET /loans",
+      "POST /loans",
+      "Declares listLoans",
+      "Declares recordLoan",
+      "Creates an Express application",
+      "Read records using SQL",
+      "Write records using SQL",
+      "Serialize results as JSON",
+    ].map((title, i) => ({ title, path: "src/main.ts", line: i + 1 })),
+  });
+  const request = {
+    ...settings,
+    config: { ...settings.config, count: 10 as const },
+  };
+  const story10 = story(rich, request.config);
+  assert.deepEqual(
+    story10.plan.map((s) => s.type),
+    [
+      "title",
+      "overview",
+      "architecture",
+      "workflow",
+      "feature",
+      "stack",
+      "highlight",
+      "comparison",
+      "future",
+      "conclusion",
+    ],
+  );
+  assess(
+    story10.plan,
+    story10.plan,
+    assemble(request, rich, story10.plan, story10.evidence),
+  );
+  assert.throws(() => story(source, request.config));
+});
+
+test("AI can polish articles without changing an action or inventing results", () => {
+  const enriched = sections.map((section, i) => ({
+    ...section,
+    items: plan[i + 1].items,
+  }));
+  assert.equal(enhance(plan, JSON.stringify({ sections: enriched })).length, 5);
+  const last = enriched.at(-1)!;
+  last.items = ["Delete all loans", ...last.items.slice(1)];
+  assert.throws(() => enhance(plan, JSON.stringify({ sections: enriched })));
+});

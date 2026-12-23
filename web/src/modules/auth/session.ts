@@ -55,7 +55,26 @@ export async function exchange(
       return { status: 202, cookie };
     }
     return { status: 200, cookie };
-  } catch {
+  } catch (error) {
+    // Firebase Admin can wrap certificate download failures as invalid arguments.
+    // Don't log the original exception, which may include identity information.
+    if (
+      error instanceof Error &&
+      (/\b(EACCES|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED)\b|Error fetching public keys/i.test(
+        error.message,
+      ) ||
+        ("code" in error &&
+          [
+            "app/network-error",
+            "app/network-timeout",
+            "auth/internal-error",
+          ].includes(String(error.code))))
+    ) {
+      console.warn(
+        "Firebase session verification unavailable. Check server connectivity.",
+      );
+      return { status: 503 };
+    }
     return { status: 401 };
   }
 }

@@ -5,9 +5,10 @@ const path = require("node:path");
 const { select } = require("../dist/selection");
 const { preview } = require("../dist/init");
 const out = path.resolve(__dirname, "../../.repodeck-local/phase5");
-test("nested ignore, secrets and module diversity survive constrained selection", () => {
+test("nested ignore, secrets and module diversity survive constrained selection", (t) => {
 	fs.mkdirSync(out, { recursive: true });
 	const dir = fs.mkdtempSync(path.join(out, "test-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 	function put(file, text) {
 		const p = path.join(dir, file);
 		fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -31,6 +32,7 @@ test("nested ignore, secrets and module diversity survive constrained selection"
 		["api", "domain", "research", "web"],
 	);
 	const output = path.join(out, `${path.basename(dir)}.json`);
+	t.after(() => fs.rmSync(output, { force: true }));
 	const result = preview(dir, output);
 	const audit = JSON.parse(fs.readFileSync(output, "utf8"));
 	assert.ok(audit.files.some((f) => f.reason === "ignored"));

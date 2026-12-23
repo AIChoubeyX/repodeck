@@ -13,6 +13,7 @@ const languages: Record<string, string> = {
 	cts: "TypeScript",
 	mts: "TypeScript",
 	py: "Python",
+	ipynb: "Python",
 	java: "Java",
 	c: "C",
 	cpp: "C++",

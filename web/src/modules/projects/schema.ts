@@ -29,6 +29,8 @@ const title = text.min(1).max(120);
 export const config = z.strictObject({
   title,
   subtitle: text.max(240),
+  description: text.max(125).optional(),
+  focus: z.enum(["default", "operations", "api"]).optional(),
   count: z.literal(counts),
   purpose: z.enum(purposes),
   font: z.enum(fonts),

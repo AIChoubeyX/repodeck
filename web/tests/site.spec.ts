@@ -7,10 +7,11 @@ for (const width of [1440, 820, 390]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/home-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/phase5/home-" + width + ".png",
+        fullPage: true,
+      });
     await page.keyboard.press("Tab");
     expect(
       await page.evaluate(() => document.activeElement !== document.body),
@@ -25,15 +26,17 @@ for (const width of [1440, 820, 390]) {
     }
     await page.goto("/pricing");
     await expect(page.getByText(/49/).first()).toBeVisible();
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/pricing-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/phase5/pricing-" + width + ".png",
+        fullPage: true,
+      });
     await page.goto("/login");
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/login-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/phase5/login-" + width + ".png",
+        fullPage: true,
+      });
     await expect(
       page.getByRole("button", { name: "Continue with Google" }),
     ).toBeVisible();

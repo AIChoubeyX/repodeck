@@ -37,6 +37,7 @@ export async function googleLogin() {
   const result = await signInWithPopup(instance, new GoogleAuthProvider());
   try {
     const r = await session("POST", await result.user.getIdToken());
+    if (r.status === 503) throw Error("unavailable");
     if (!r.ok) throw Error(r.status === 429 ? "busy" : "exchange");
   } finally {
     await signOut(instance);

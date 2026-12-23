@@ -43,6 +43,11 @@ const kinds = z.enum([
   "architecture",
   "feature",
   "conclusion",
+  "workflow",
+  "highlight",
+  "comparison",
+  "future",
+  "blank",
 ]);
 export type PlanSlide = {
   type: z.infer<typeof kinds>;
@@ -56,7 +61,7 @@ const slide = z.strictObject({
   type: kinds,
   layout: id,
   background: color,
-  elements: z.array(element).min(1).max(80),
+  elements: z.array(element).max(80),
   notes: text.max(1200),
   evidenceIds: refs,
 });
@@ -74,7 +79,7 @@ export const documentSchema = z
     height: z.literal(900),
     font: z.enum(fonts),
     mode: z.enum(["ai", "deterministic"]),
-    slides: z.array(slide).min(5).max(20),
+    slides: z.array(slide).min(1).max(60),
     evidence: z
       .array(
         z.strictObject({
@@ -104,6 +109,7 @@ export const documentSchema = z
     )
       fail();
     for (const s of d.slides) {
+      if (!s.elements.length && s.type !== "blank") fail();
       for (const item of [s, ...s.elements]) {
         if (ids.has(item.id) || item.evidenceIds.some((k) => !evidence.has(k)))
           fail();

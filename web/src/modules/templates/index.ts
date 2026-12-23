@@ -333,8 +333,90 @@ export function compose(plan: PlanSlide[], config: Config): Slide[] {
           left = x + (i % cols) * (cell + 24);
         const y = top + row * stride,
           h = stride - 20;
-        const refs = evidenceIds.length === n ? [evidenceIds[i]] : evidenceIds;
-        if (type === "architecture") {
+        const refs = evidenceIds;
+        if (
+          type === "workflow" ||
+          type === "comparison" ||
+          type === "highlight" ||
+          type === "future" ||
+          type === "overview"
+        ) {
+          const workflow = type === "workflow";
+          const inset = workflow ? 106 : 34;
+          const label =
+            type === "overview"
+              ? item.startsWith("Owner context")
+                ? "OWNER"
+                : i === n - 1
+                  ? "OBJECTIVE"
+                  : "SCOPE"
+              : type === "comparison"
+                ? i === 0
+                  ? "STRENGTH"
+                  : i === n - 1
+                    ? "LIMIT"
+                    : "EVIDENCE"
+                : type === "future"
+                  ? "PROPOSAL " + number(i + 1)
+                  : "DETAIL " + number(i + 1);
+          if (workflow) {
+            if (i < n - 1) box(left + 38, y + h / 2, 4, stride, rule, "line");
+            box(left, y + h / 2 - 40, 80, 80, accent, "shape");
+            text(
+              number(i + 1),
+              left,
+              y + h / 2 - 35,
+              80,
+              70,
+              28,
+              terminal ? bg : white,
+              700,
+              mono,
+              "center",
+            );
+            box(left + inset, y, cell - inset, h, panel, "rectangle", 10);
+            text(
+              item,
+              left + inset + 24,
+              y + 8,
+              cell - inset - 48,
+              h - 16,
+              n > 2 ? 35 : 44,
+              ink,
+              600,
+              config.font,
+              "left",
+              refs,
+            );
+          } else {
+            box(left, y, cell, 2, rule, "line");
+            box(left, y + 18, 8, h - 30, accent);
+            text(
+              label,
+              left + inset,
+              y + 10,
+              cell - inset,
+              36,
+              21,
+              accent,
+              700,
+              mono,
+            );
+            text(
+              item,
+              left + inset,
+              y + 48,
+              cell - inset,
+              h - 52,
+              n > 2 ? 34 : 42,
+              ink,
+              600,
+              config.font,
+              "left",
+              refs,
+            );
+          }
+        } else if (type === "architecture") {
           const parts = item.split(" -> ");
           const linked = parts.length === 2 && parts.every(Boolean);
           const nodeW = linked ? Math.floor((width - 84) / 2) : width;

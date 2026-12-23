@@ -18,6 +18,8 @@ import {
   type Project,
   type Presentation,
 } from "@/modules/projects/schema";
+import { story, intelligence } from "@/modules/generation/plan";
+import { config as settings } from "@/modules/projects/schema";
 import s from "./project.module.css";
 
 function Choice({
@@ -66,10 +68,39 @@ export function ProjectSetup({
   const [message, setMessage] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [approved, setApproved] = useState(false);
-  const [mode, setMode] = useState<"deterministic" | "ai">("deterministic");
+  const [mode, setMode] = useState<"deterministic" | "ai" | "">("");
   const busy =
     status === "saving" || status === "generating" || status === "generated";
-  const eligible = credits !== null && credits > 0;
+  const review = intelligence(project);
+  const [current, setCurrent] = useState(
+    config ?? {
+      title: presentation.title,
+      subtitle: "",
+      count: 5,
+      aspect: "16:9",
+      purpose: purposes[0],
+      font: fonts[0],
+      template: templates[0],
+    },
+  );
+  let outline: string[] = [],
+    warning = "";
+  try {
+    outline = story(project, settings.parse(current)).plan.map((s) => s.title);
+  } catch (e) {
+    warning =
+      e instanceof Error && e.name !== "ZodError"
+        ? e.message
+        : "Check the presentation settings.";
+  }
+  const eligible =
+    credits !== null && credits > 0 && review.eligibility.status === "eligible";
+  function values(form: HTMLFormElement) {
+    const fields = Object.fromEntries(new FormData(form));
+    if (!fields.description) delete fields.description;
+    if (fields.focus === "default") delete fields.focus;
+    return { ...fields, count: Number(fields.count) };
+  }
   function row(f: Project["findings"][number], i: number) {
     return (
       <li key={i}>
@@ -89,8 +120,9 @@ export function ProjectSetup({
     if (busy) return;
     const generate =
       (e.nativeEvent as SubmitEvent).submitter?.id === "generate";
-    if (generate && (!eligible || !approved || !reviewed)) return;
-    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    if (generate && (!mode || !!warning || !eligible || !approved || !reviewed))
+      return;
+    const fields = values(e.currentTarget);
     const payload = {
       id: presentation.id,
       config: { ...fields, count: Number(fields.count) },
@@ -164,8 +196,42 @@ export function ProjectSetup({
           <section className={s.panel}>
             <h2>
               <GitBranch aria-hidden size={19} />
-              Repository analysis
+              Project review
             </h2>
+            <p>
+              <strong>
+                {review.category} · {review.eligibility.status}
+              </strong>{" "}
+              ({review.eligibility.confidence} confidence)
+            </p>
+            <p>{review.purpose}</p>
+            <p>
+              {review.eligibility.reason} {review.eligibility.action}
+            </p>
+            <h3>Capabilities and methods</h3>
+            <ul>
+              {[...review.features, ...review.methods].slice(0, 7).map((f) => (
+                <li key={f.id}>{f.text}</li>
+              ))}
+            </ul>
+            <h3>Architecture</h3>
+            <p style={{ overflowWrap: "anywhere" }}>
+              {review.imports.length
+                ? "Local imports · " + review.imports.join(", ")
+                : "No verified links"}
+            </p>
+            <p style={{ overflowWrap: "anywhere" }}>
+              {review.modules.join(", ")}
+            </p>
+            {review.documentation.map((d) => (
+              <p key={d.id}>
+                <strong>
+                  {d.key} · {d.status}
+                </strong>{" "}
+                {d.text}
+              </p>
+            ))}
+            <p>{review.limitations[review.limitations.length - 1]}</p>
             <dl>
               {[
                 ["Languages", project.languages.join(", ") || "None detected"],
@@ -251,30 +317,35 @@ export function ProjectSetup({
           <section className={s.panel}>
             <h2>
               <FileCode2 size={19} aria-hidden />
-              Ranked findings
+              Source inspection
             </h2>
-            {findings.length ? (
-              <>
-                <ol>{findings.slice(0, 5).map(row)}</ol>
-                {findings.length > 5 && (
-                  <details className={s.inspect}>
-                    <summary>
-                      Show {findings.length - 5} more findings{" "}
-                      <ChevronDown size={14} />
-                    </summary>
-                    <ol>{findings.slice(5).map((f, i) => row(f, i + 5))}</ol>
-                  </details>
-                )}
-              </>
-            ) : (
-              <p>No findings were included in this scan.</p>
-            )}
+            <details className={s.inspect}>
+              <summary>Inspect source findings</summary>
+              {findings.length ? (
+                <>
+                  <ol>{findings.slice(0, 5).map(row)}</ol>
+                  {findings.length > 5 && (
+                    <details className={s.inspect}>
+                      <summary>
+                        Show {findings.length - 5} more findings{" "}
+                        <ChevronDown size={14} />
+                      </summary>
+                      <ol>{findings.slice(5).map((f, i) => row(f, i + 5))}</ol>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <p>No findings were included in this scan.</p>
+              )}
+            </details>
           </section>
         </div>
         <form
           className={s.panel}
           onSubmit={save}
-          onChange={() => {
+          onChange={(e) => {
+            const parsed = settings.safeParse(values(e.currentTarget));
+            if (parsed.success) setCurrent(parsed.data);
             setStatus("idle");
             setMessage("");
           }}
@@ -303,11 +374,28 @@ export function ProjectSetup({
                 defaultValue={config?.subtitle ?? ""}
               />
             </label>
+            <label>
+              Project description (owner context, unverified)
+              <input
+                name="description"
+                maxLength={125}
+                defaultValue={config?.description ?? ""}
+                placeholder={review.purpose}
+              />
+            </label>
+            <label>
+              Outline emphasis
+              <select name="focus" defaultValue={config?.focus ?? "default"}>
+                <option value="default">Recommended</option>
+                <option value="operations">Domain operations</option>
+                <option value="api">API endpoints</option>
+              </select>
+            </label>
             <div className={s.pair}>
               <Choice
                 name="count"
                 label="Number of slides"
-                value={config?.count ?? 8}
+                value={config?.count ?? 5}
                 options={counts}
               />
               <Choice
@@ -352,8 +440,20 @@ export function ProjectSetup({
             <p>Saving settings uses no credits.</p>
           </fieldset>
           <fieldset className={s.generate} disabled={busy}>
+            <h2>Proposed outline</h2>
+            {warning ? (
+              <p role="alert">{warning}</p>
+            ) : (
+              <ol>
+                {outline.map((title, i) => (
+                  <li key={i}>
+                    {i + 1}. {title}
+                  </li>
+                ))}
+              </ol>
+            )}
             <h2>Generate presentation</h2>
-            {!eligible ? (
+            {credits === null || credits === 0 ? (
               <p className={s.warning}>
                 {credits === 0
                   ? "Upgrade required. You have no credits left. Your saved drafts remain accessible."
@@ -373,6 +473,9 @@ export function ProjectSetup({
                         setApproved(false);
                       }}
                     >
+                      <option value="" disabled>
+                        Choose a mode
+                      </option>
                       <option value="deterministic">Deterministic</option>
                       <option value="ai" disabled={!aiAvailable}>
                         AI-assisted · Groq{!aiAvailable && " (unavailable)"}
@@ -408,7 +511,9 @@ export function ProjectSetup({
                   className="rd-btn rd-primary"
                   id="generate"
                   type="submit"
-                  disabled={!approved || !reviewed}
+                  disabled={
+                    !eligible || !!warning || !mode || !approved || !reviewed
+                  }
                 >
                   {status === "generating"
                     ? "Generating…"

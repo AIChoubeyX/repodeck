@@ -153,7 +153,7 @@ export function scan(
 			exclude("binary");
 			continue;
 		}
-		const content = bytes.toString().replace(/^\uFEFF/, "");
+		let content = bytes.toString().replace(/^\uFEFF/, "");
 		if (!content.trim()) {
 			exclude("empty");
 			continue;
@@ -172,6 +172,20 @@ export function scan(
 				"Excluded files with possible secrets. Review before sharing.",
 			);
 			continue;
+		}
+		if (path.endsWith(".ipynb")) {
+			try {
+				const notebook = JSON.parse(content);
+				content = notebook.cells
+					.filter((cell: { cell_type: string }) => cell.cell_type === "code")
+					.map((cell: { source: string | string[] }) =>
+						Array.isArray(cell.source) ? cell.source.join("") : cell.source,
+					)
+					.join("\n");
+				if (!content.trim() || suspicious.test(content)) continue;
+			} catch {
+				continue;
+			}
 		}
 		hooks?.inspect?.(path, content);
 		analysis.inspect(path, content);

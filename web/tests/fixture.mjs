@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { buildSync } from "esbuild";
 // Invoked only with the disposable PostgreSQL runner. No hosted SDK or sign-in.
 import assert from "node:assert/strict";
@@ -23,7 +24,7 @@ export async function fixture(bin, opts, race) {
   };
   let pid;
   const identity = "concurrency";
-  await connect("http://localhost:3000", resolve("fixtures/next"), {
+  await connect("http://localhost:3000", resolve("fixtures/quality/harvest"), {
     async post(body) {
       const digest = createHash("sha256").update(body.secret).digest("hex");
       return call(
@@ -50,7 +51,7 @@ export async function fixture(bin, opts, race) {
     wait: async () => {},
     confirm: async (account, payload) =>
       account === "updated@example.test" &&
-      payload.name === "next" &&
+      payload.name === "harvest" &&
       payload.findings.length > 0,
   });
   assert.ok(pid);
@@ -58,22 +59,32 @@ export async function fixture(bin, opts, race) {
     uid: identity,
     id: pid,
   });
-  assert.equal(row.project.name, "next");
+  assert.equal(row.project.name, "harvest");
   assert.equal(row.presentation.status, "configuration");
   assert.ok(row.project.findings.length > 0);
   assert.ok(!("fingerprint" in row.project));
   assert.ok(!("selectedFiles" in row.project));
   await race();
-  const output = resolve(".repodeck-local", "generated-service.cjs");
-  buildSync({
-    absWorkingDir: process.cwd(),
-    entryPoints: ["web/src/modules/generation/service.ts"],
-    tsconfig: "web/tsconfig.json",
-    bundle: true,
-    platform: "node",
-    outfile: output,
-  });
-  const { generate, input } = require(output);
+  function loadService() {
+    const output = resolve(
+      ".repodeck-local",
+      "generated-service-" + crypto.randomUUID() + ".cjs",
+    );
+    try {
+      buildSync({
+        absWorkingDir: process.cwd(),
+        entryPoints: ["web/src/modules/generation/service.ts"],
+        tsconfig: "web/tsconfig.json",
+        bundle: true,
+        platform: "node",
+        outfile: output,
+      });
+      return require(output);
+    } finally {
+      rmSync(output, { force: true });
+    }
+  }
+  const { generate, input } = loadService();
   const a = input.parse({
     id: row.presentation.id,
     requestId: crypto.randomUUID(),
@@ -81,7 +92,7 @@ export async function fixture(bin, opts, race) {
     reviewed: true,
     consent: true,
     config: {
-      title: "Next.js tour",
+      title: "Harvest tour",
       subtitle: "Interface and stack",
       purpose: "Technical project overview",
       template: "Developer Minimal",

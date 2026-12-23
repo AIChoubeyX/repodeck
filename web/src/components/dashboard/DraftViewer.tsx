@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import type { Edit } from "@/modules/presentation-documents/edit";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,7 +15,7 @@ import { SlideView } from "./SlideView";
 import s from "./viewer.module.css";
 
 export function DraftViewer({
-  deck,
+  deck: initial,
   repository,
   title,
 }: {
@@ -22,7 +23,59 @@ export function DraftViewer({
   repository: string;
   title: string;
 }) {
+  const deck = initial;
+  const [state, setState] = useState("");
+  const saving = state === "Saving…";
+  async function edit(
+    operation: Edit["operation"],
+    target?: number,
+    source = index,
+  ) {
+    if (saving) return;
+    const request: Edit = {
+      action: "slides",
+      id: deck.id,
+      revision: deck.revision,
+      slide: deck.slides[source].id,
+      operation,
+      target,
+    };
+    setState("Saving…");
+    try {
+      const response = await fetch("/api/v1/presentations", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-repodeck-request": "session",
+        },
+        body: JSON.stringify(request),
+      });
+      if (!response.ok) throw Error();
+      window.history.replaceState(
+        null,
+        "",
+        "#" +
+          ("slide-" +
+            (target ??
+              Math.min(
+                source +
+                  Number(operation === "after" || operation === "duplicate"),
+                deck.slides.length -
+                  Number(operation === "delete") -
+                  Number(operation === "delete"),
+              ))),
+      );
+      window.location.reload();
+    } catch {
+      setState("Could not save. Reload to check the latest revision.");
+    }
+  }
   const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const pos = Number(location.hash.split("slide-")[1]);
+    if (Number.isInteger(pos) && pos >= 0 && pos < deck.slides.length)
+      requestAnimationFrame(() => setIndex(pos));
+  }, [deck]);
   const rail = useRef<HTMLElement>(null);
   const slide = deck.slides[index]!;
   const evidence = deck.evidence.filter((e) =>
@@ -76,6 +129,17 @@ export function DraftViewer({
           {deck.slides.map((item, i) => (
             <button
               key={item.id}
+              draggable={!saving}
+              onDragStart={(e) =>
+                e.dataTransfer.setData("application/x-repodeck", String(i))
+              }
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const from = e.dataTransfer.getData("application/x-repodeck");
+                if (/^\d+$/.test(from) && deck.slides[Number(from)])
+                  void edit("move", i, Number(from));
+              }}
               type="button"
               aria-label={"Slide " + (i + 1) + ", " + item.type}
               aria-current={i === index ? "true" : undefined}
@@ -128,6 +192,53 @@ export function DraftViewer({
         </div>
         <aside className={s.inspector}>
           <section>
+            <h2>Manage slides</h2>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {(
+                [
+                  "before",
+                  "after",
+                  "duplicate",
+                  "delete",
+                  "up",
+                  "down",
+                ] as const
+              ).map((action, i) => (
+                <button
+                  key={action}
+                  type="button"
+                  className="rd-btn rd-secondary"
+                  disabled={
+                    saving ||
+                    (i < 3 && deck.slides.length >= 60) ||
+                    (i === 3 && deck.slides.length === 1) ||
+                    (i === 4 && !index) ||
+                    (i === 5 && index === deck.slides.length - 1)
+                  }
+                  onClick={() => {
+                    if (action === "delete" && !confirm("Delete this slide?"))
+                      return;
+                    if (action === "up" || action === "down")
+                      void edit("move", index + (action === "up" ? -1 : 1));
+                    else void edit(action);
+                  }}
+                >
+                  {
+                    [
+                      "Blank before",
+                      "Blank after",
+                      "Duplicate",
+                      "Delete",
+                      "Move up",
+                      "Move down",
+                    ][i]
+                  }
+                </button>
+              ))}
+            </div>
+            <p role="status">{state}</p>
+          </section>
+          <section>
             <h2>
               <NotebookPen size={17} />
               Speaker notes
@@ -145,7 +256,8 @@ export function DraftViewer({
                   <li key={e.id}>
                     {e.title}
                     <code>
-                      {e.path}:{e.line}
+                      {e.path}
+                      {e.id.startsWith("edge") ? " (module)" : ":" + e.line}
                     </code>
                   </li>
                 ))}
@@ -161,7 +273,8 @@ export function DraftViewer({
                     <li key={e.id}>
                       {e.title}
                       <code>
-                        {e.path}:{e.line}
+                        {e.path}
+                        {e.id.startsWith("edge") ? " (module)" : ":" + e.line}
                       </code>
                     </li>
                   ))}

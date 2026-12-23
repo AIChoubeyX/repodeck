@@ -1,3 +1,4 @@
+import { assess } from "../src/modules/generation/quality";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { assemble, input } from "../src/modules/generation/service";
@@ -199,15 +200,16 @@ for (const aspect of aspects)
         );
         expect(overflow).toEqual([]);
         if (!stress)
-          await page.screenshot({
-            path:
-              "../.repodeck-local/phase5/" +
-              template.replaceAll(" ", "-") +
-              "-" +
-              width +
-              ".png",
-            fullPage: true,
-          });
+          if (process.env.REPODECK_SCREENSHOTS === "1")
+            await page.screenshot({
+              path:
+                "../.repodeck-local/quality/" +
+                template.replaceAll(" ", "-") +
+                "-" +
+                width +
+                ".png",
+              fullPage: true,
+            });
       }
     });
   }
@@ -216,9 +218,11 @@ test("compiled CLI to real generated fixture slides", async ({ page }) => {
   const local = createRequire(resolve("package.json"));
   const { preview } = local("../cli/dist/init.js");
   for (const [index, fixture] of [
-    "next",
-    "backend",
-    "benchmark/ml",
+    "quality/harvest",
+    "quality/loans",
+    "quality/forecast",
+    "quality/expenses",
+    "quality/heldout",
   ].entries()) {
     const source = transfer.parse(preview(resolve("../fixtures", fixture)));
     const { fingerprint, ...data } = source;
@@ -231,12 +235,16 @@ test("compiled CLI to real generated fixture slides", async ({ page }) => {
       reviewed: true,
       mode: "deterministic",
       config: {
-        title: ["Next.js interface", "Express application", "Model training"][
-          index
-        ],
-        subtitle: "A walkthrough of " + source.name,
+        title: [
+          "Orchard harvests",
+          "Library loans",
+          "Bike rental demand",
+          "Expense totals",
+          "Shipment filter",
+        ][index],
+        subtitle: "",
         count: 5,
-        template: templates[index],
+        template: templates[index % 3],
         purpose:
           index === 2 ? "Research project" : "Technical project overview",
         aspect: "16:9",
@@ -245,6 +253,7 @@ test("compiled CLI to real generated fixture slides", async ({ page }) => {
     });
     const { plan, evidence } = story(verified, request.config);
     const deck = assemble(request, verified, plan, evidence);
+    assess(plan, plan, deck);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.setContent(
       '<style>body{margin:0;background:#18181d}#root{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}</style><div id="root"></div>',
@@ -254,9 +263,10 @@ test("compiled CLI to real generated fixture slides", async ({ page }) => {
     }, deck);
     await page.addScriptTag({ content: js });
     await expect(page.getByRole("img")).toHaveCount(5);
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/generated-" + source.name + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/quality/generated-" + source.name + ".png",
+        fullPage: true,
+      });
   }
 });

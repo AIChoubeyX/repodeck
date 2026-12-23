@@ -76,15 +76,16 @@ for (const width of [1440, 820, 390])
         await expect(page.getByText(/balance is unavailable/)).toBeVisible();
         continue;
       }
-      await page.screenshot({
-        path:
-          "../.repodeck-local/phase5/" +
-          view.replace("?", "-") +
-          "-" +
-          width +
-          ".png",
-        fullPage: true,
-      });
+      if (process.env.REPODECK_SCREENSHOTS === "1")
+        await page.screenshot({
+          path:
+            "../.repodeck-local/phase5/" +
+            view.replace("?", "-") +
+            "-" +
+            width +
+            ".png",
+          fullPage: true,
+        });
       if (view === "new")
         await expect(
           page.getByRole("link", { name: "View drafts" }),

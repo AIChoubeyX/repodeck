@@ -16,8 +16,9 @@ import {documentSchema} from './src/modules/presentation-documents/schema'
 import {compose} from './src/modules/templates'
 import {ConfirmTerminal} from './src/components/dashboard/ConfirmTerminal'
 const member={name:"Alex Rivera",email:"alex@example.test",credits:location.search==="?zero"?0:3}
-const project={name:"orchard-service",languages:["TypeScript","SQL"],frameworks:["Express"],coverage:{selected:17,total:22},findings:[{title:"HTTP route",path:"src/routes/orchard.ts",line:19},{title:"Database migration",path:"db/migrations/init.sql",line:1}]}
+const project={name:"orchard-service",languages:["TypeScript","SQL"],frameworks:["Express"],coverage:{selected:17,total:22},findings:[{title:"GET /orchards",path:"src/routes/orchard.ts",line:19},{title:"Executes a SQL operation",path:"src/routes/orchard.ts",line:1}]}
 project.metrics={version:2,eligible:20,selected:17,analyzed:16,partial:1,excluded:2,warnings:["One module outside selection."],modules:["src","db"],groups:["Routing","Storage"],imports:["src/index.ts -> src/routes/orchard.ts","src/routes/orchard.ts -> src/db/query.ts"]}
+if(location.pathname==="/project")project.findings.push(...["Declares recordHarvest","Declares listHarvests","Creates an Express application","Read records using SQL","Write records using SQL","POST /harvests"].map((title,i)=>({title,path:"src/routes/orchard.ts",line:25+i})));
 const presentation={id:"fixture",title:"Orchard service",config:null}
 const aspect=location.search==="?compact"?"4:3":"16:9"
 const config={aspect,title:"Orchard service",font:"Inter",subtitle:"Mapping the API and storage layer",count:5,purpose:"Technical project overview",template:aspect==="4:3"?"Modern Corporate":location.search==="?dark"?"Midnight Terminal":"Developer Minimal"}
@@ -29,7 +30,7 @@ const plan=[
  ["conclusion","What to review",["Inspect the API handler","Verify the migration"],["a","b"]]
 ].map(([type,title,items,evidenceIds])=>({type,title,items,evidenceIds,notes:"Review the orchard route handler and database migration in the repository."}))
 const {count,...settings}=config
-const deck=documentSchema.parse({...settings,id:"820e561a-2ec5-436b-b1e5-374120c3c2d6",projectId:"720e561a-2ec5-436b-b1e5-374120c3c2d6",createdAt:"2026-04-01T00:00:00Z",updatedAt:"2026-04-01T00:00:00Z",version:1,width:aspect==="4:3"?1200:1600,height:900,mode:"deterministic",slides:compose(plan,config),evidence:project.findings.map((f,i)=>({...f,id:i?"b":"a"})),revision:1})
+const deck=documentSchema.parse({...settings,id:"820e561a-2ec5-436b-b1e5-374120c3c2d6",projectId:"720e561a-2ec5-436b-b1e5-374120c3c2d6",createdAt:"2026-04-01T00:00:00Z",updatedAt:"2026-04-01T00:00:00Z",version:1,width:aspect==="4:3"?1200:1600,height:900,mode:"deterministic",slides:compose(plan,config),evidence:project.findings.map((f,i)=>({...f,id:i>1?"f"+i:i?"b":"a"})),revision:1})
 createRoot(document.getElementById('root')).render(location.pathname==="/draft"?<Workspace active="/playground" member={member}><DraftViewer deck={deck} title={deck.title} repository={project.name}/></Workspace>:location.pathname==="/project"?<Workspace active="/playground" member={member}><ProjectSetup project={project} presentation={presentation} credits={member.credits} aiAvailable/></Workspace>:<ConfirmTerminal {...member} pending={location.pathname!=="/expired"} id="820e561a-2ec5-436b-b1e5-374120c3c2d6"/>)`,
     },
     jsx: "automatic",
@@ -91,12 +92,14 @@ for (const width of [1440, 820, 390])
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       if (view === "project" || view === "connect")
-        await page.screenshot({
-          path: "../.repodeck-local/phase5/" + view + "-" + width + ".png",
-          fullPage: true,
-        });
+        if (process.env.REPODECK_SCREENSHOTS === "1")
+          await page.screenshot({
+            path: "../.repodeck-local/quality/" + view + "-" + width + ".png",
+            fullPage: true,
+          });
     }
     await open("project");
+    await page.getByText("Inspect source findings").click();
     await expect(page.getByText("src/routes/orchard.ts:19")).toBeVisible();
     await page.getByLabel("Presentation title").fill("New title");
     await page.getByLabel("Number of slides").selectOption("12");
@@ -170,6 +173,7 @@ test("generation approval, explicit retry after provider failure, and zero credi
   await expect(page.getByText("Excluded files")).toBeVisible();
   const submit = page.getByRole("button", { name: "Generate presentation" });
   await expect(submit).toBeDisabled();
+  await page.getByLabel("Number of slides").selectOption("8");
   await page.getByLabel("Generation mode").selectOption("ai");
   await page.getByLabel(/I reviewed/).check();
   await expect(submit).toBeDisabled();
@@ -214,10 +218,11 @@ for (const [width, query] of [
     ).toBeVisible();
     const preview = page.getByRole("group", { name: "Slide preview" });
     await expect(preview).toContainText("Orchard");
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/draft-title-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/quality/draft-title-" + width + ".png",
+        fullPage: true,
+      });
     await expect(
       page
         .getByRole("navigation", { name: "Slide thumbnails" })
@@ -243,10 +248,11 @@ for (const [width, query] of [
       width === 820 ? 4 / 3 : 16 / 9,
       2,
     );
-    await page.screenshot({
-      path: "../.repodeck-local/phase5/draft-" + width + ".png",
-      fullPage: true,
-    });
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await page.screenshot({
+        path: "../.repodeck-local/quality/draft-" + width + ".png",
+        fullPage: true,
+      });
     await page.keyboard.press("ArrowRight");
     await expect(
       page.getByRole("button", { name: "Next slide" }),

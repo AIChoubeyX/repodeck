@@ -30,7 +30,7 @@ function classifyCode(path: string, content: string) {
 		[/\b(?:test|spec|tests|__tests__)\b|test_/i.test(path), "Tests", 24],
 		[/\.(?:css|scss|less)$/i.test(path), "Styles", 8],
 		[c?.reason === "Dependency manifest", "Manifest", 76],
-		[!!c?.doc, "Documentation", /readme|architecture/i.test(path) ? 52 : 24],
+		[!!c?.doc, "Documentation", /readme|architecture/i.test(path) ? 160 : 65],
 		[!!c?.config, "Configuration", 18],
 		[
 			/train_test_split|\.fit\(|\.predict\(|\.forward\(|torch\.|pipeline\(/.test(
@@ -61,7 +61,7 @@ function classifyCode(path: string, content: string) {
 			69,
 		],
 		[/page\.[jt]sx?$/i.test(path), "Page", 84],
-		[!!c?.entry, "Entry", 94],
+		[!!c?.entry, "Entry", 118],
 		[/parser|transform|process|dataset|etl/i.test(path), "Processing", 80],
 		[/component|[jt]sx$/i.test(path), "Component", 38],
 		[/utils?|helpers?/i.test(path), "Utility", 28],

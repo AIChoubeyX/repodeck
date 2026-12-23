@@ -13,6 +13,8 @@ coverage/
 *.tsbuildinfo
 .next/
 /web/next-env.d.ts
+/web/AGENTS.md
+/web/dev.cmd
 /web/out/
 /web/test-results/
 /web/playwright-report/
@@ -59,3 +61,9 @@ analysis.json
 Thumbs.db
 *.swp
 *.swo
+
+# Test runners invoked from the repository root
+/test-results/
+/playwright-report/
+/blob-report/
+.ipynb_checkpoints/
