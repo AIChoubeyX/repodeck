@@ -19,7 +19,7 @@ export default async function PlaygroundPage({
   );
   const data = await getProject(projectId);
   return (
-    <Workspace active="/playground" member={member}>
+    <Workspace editor={!!data?.document} active="/playground" member={member}>
       {data ? (
         data.document ? (
           <DraftViewer

@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import {
   ArrowRight,
+  LayoutGrid,
+  List,
+  Ellipsis,
+  Terminal,
   GitBranch,
   Presentation as Slides,
   Search,
@@ -12,6 +16,8 @@ import {
   Trash2,
   FolderGit2,
 } from "lucide-react";
+import { SlideView } from "./SlideView";
+import type { Slide } from "@/modules/presentation-documents/schema";
 import type { Presentation } from "@/modules/projects/schema";
 import { Command } from "./Command";
 import s from "./workspace.module.css";
@@ -26,15 +32,25 @@ type View = keyof typeof filters;
 type Action = { type: "rename" | "delete"; item: Presentation };
 export function Dashboard({
   name,
+  overview = true,
   credits,
   presentations,
   initialView = "all",
 }: {
   name: string;
+  overview?: boolean;
   credits: number | null;
-  presentations: Presentation[] | null;
+  presentations: (Presentation & { cover?: Slide })[] | null;
   initialView?: View;
 }) {
+  const [grid, setGrid] = useState(true);
+  const [message, notify] = useState("");
+  const recent = overview
+    ? presentations
+        ?.filter((p) => p.status === "draft" && p.cover)
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+        .slice(0, 3)
+    : [];
   const first = name.trim().split(/\s+/)[0];
   const [view, setView] = useState<View>(initialView);
   const [search, setSearch] = useState("");
@@ -52,23 +68,20 @@ export function Dashboard({
         (view === "all" || p.status === view) &&
         [p.title, p.repository].some((v) => v.toLowerCase().includes(query)),
     )
-    .sort(
-      (a, b) =>
-        (Date.parse(b.updatedAt) - Date.parse(a.updatedAt)) *
-        (order === "recent" ? 1 : -1),
+    .sort((a, b) =>
+      order === "name"
+        ? a.title.localeCompare(b.title)
+        : (Date.parse(b.updatedAt) - Date.parse(a.updatedAt)) *
+          (order === "recent" ? 1 : -1),
     );
-  const metrics = {
-    "Total presentations": presentations?.length,
-    Drafts: presentations?.filter((p) => p.status === "draft").length,
-    Completed: presentations?.filter((p) => p.status === "completed").length,
-    "Free credits": credits,
-    "Purchased credits": credits === null ? null : 0,
-  };
   function open(type: Action["type"], item: Presentation) {
     setAction({ type, item });
     setError(false);
     setTitle(item.title);
     dialog.current?.showModal();
+    requestAnimationFrame(() =>
+      dialog.current?.querySelector("input")?.select(),
+    );
   }
   function submit() {
     if (!action || pending) return;
@@ -87,6 +100,11 @@ export function Dashboard({
           }),
         });
         if (!res.ok) throw new Error();
+        notify(
+          action.type === "rename"
+            ? "Presentation renamed"
+            : "Presentation deleted",
+        );
         dialog.current?.close();
         router.refresh();
       } catch {
@@ -98,22 +116,49 @@ export function Dashboard({
     <>
       <div className={s.intro}>
         <div>
-          <p className={s.kicker}>Personal workspace</p>
-          <h1>Welcome{first ? ", " + first : ""}.</h1>
+          <h1>
+            {overview
+              ? "Welcome" + (first ? ", " + first : "") + "."
+              : initialView === "draft"
+                ? "Drafts"
+                : "Presentations"}
+          </h1>
+          <p className={d.subtitle}>
+            Manage your presentations and pick up where you left off.
+          </p>
         </div>
         <Link className={s.primary} href="/new">
           <Plus size={18} />
           New presentation
         </Link>
       </div>
-      <dl className={d.metrics}>
-        {Object.entries(metrics).map(([key, value]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd>{value ?? "—"}</dd>
+      {message && (
+        <button className={s.notice} onClick={() => notify("")}>
+          <span role="status">{message}</span> &times;
+        </button>
+      )}
+      {!!recent?.length && (
+        <section className={d.recent}>
+          <h2>Continue editing</h2>
+          <div className={d.grid}>
+            {recent.map((p) => (
+              <Link
+                key={p.id}
+                href={"/playground/" + p.projectId}
+                className={d.resume}
+              >
+                <Cover item={p} />
+                <strong>{p.title}</strong>
+                <Info item={p} />
+                <span>
+                  Resume draft <ArrowRight size={14} />
+                </span>
+              </Link>
+            ))}
           </div>
-        ))}
-      </dl>
+        </section>
+      )}
+      {!!presentations?.length && <h2>Presentation library</h2>}
       {credits === 0 && (
         <p className={s.notice}>
           You have no credits left. Upgrade required for new decks. You can
@@ -121,37 +166,56 @@ export function Dashboard({
         </p>
       )}
       <section aria-label="Presentations" aria-busy={pending}>
-        <div className={d.toolbar}>
-          <div className={d.tabs}>
-            {(Object.keys(filters) as View[]).map((v) => (
+        {!!presentations?.length && (
+          <div className={d.toolbar}>
+            <div className={d.tabs}>
+              {(Object.keys(filters) as View[]).map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                >
+                  {filters[v]}
+                </button>
+              ))}
+            </div>
+            <label>
+              <Search size={16} />
+              <input
+                type="search"
+                placeholder="Search title or repository"
+                aria-label="Search title or repository"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <select
+              aria-label="Sort by last edited"
+              value={order}
+              onChange={(e) => setOrder(e.target.value)}
+            >
+              <option value="recent">Most recent</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">Name A-Z</option>
+            </select>
+            <div className={d.switcher}>
               <button
-                key={v}
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
+                title="Grid view"
+                aria-pressed={grid}
+                onClick={() => setGrid(true)}
               >
-                {filters[v]}
+                <LayoutGrid size={16} />
               </button>
-            ))}
+              <button
+                title="List view"
+                aria-pressed={!grid}
+                onClick={() => setGrid(false)}
+              >
+                <List size={16} />
+              </button>
+            </div>
           </div>
-          <label>
-            <Search size={16} />
-            <input
-              type="search"
-              placeholder="Search title or repository"
-              aria-label="Search title or repository"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <select
-            aria-label="Sort by last edited"
-            value={order}
-            onChange={(e) => setOrder(e.target.value)}
-          >
-            <option value="recent">Most recent</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </div>
+        )}
         {!rows ? (
           <p className={s.notice} role="alert">
             Presentations unavailable.{" "}
@@ -187,57 +251,83 @@ export function Dashboard({
             </button>
           </div>
         ) : (
-          rows.map((p) => (
-            <article key={p.id} className={d.row}>
-              <Slides size={27} />
-              <div>
-                <h2>{p.title}</h2>
-                <p>
-                  {p.repository}
-                  {p.slideCount !== null && " · " + p.slideCount + " slides"}
-                </p>
-              </div>
-              <div>
-                <span className={s.badge}>
-                  {p.status === "configuration"
-                    ? "Configuration"
-                    : p.status === "draft"
-                      ? "Draft"
-                      : "Completed"}
-                </span>
-                <p>
-                  Edited{" "}
-                  <time dateTime={p.updatedAt}>
-                    {new Date(p.updatedAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}{" "}
-                    UTC
-                  </time>
-                </p>
-              </div>
-              <Link className={s.textLink} href={"/playground/" + p.projectId}>
-                {p.status === "draft" ? "Resume draft" : "Open"}{" "}
-                <ArrowRight size={15} />
-              </Link>
-              <button
-                disabled={pending}
-                aria-label={"Rename " + p.title}
-                onClick={() => open("rename", p)}
-              >
-                <Pencil size={16} />
-              </button>
-              <button
-                disabled={pending}
-                aria-label={"Delete " + p.title}
-                onClick={() => open("delete", p)}
-              >
-                <Trash2 size={16} />
-              </button>
-            </article>
-          ))
+          <div className={grid ? d.grid : d.list}>
+            {rows.map((p) => (
+              <article key={p.id} className={d.row}>
+                <Link className={d.open} href={"/playground/" + p.projectId}>
+                  <Cover item={p} />
+                  <div>
+                    <strong>{p.title}</strong>
+                    <p>{p.repository}</p>
+                  </div>
+                  <Info item={p} />
+                </Link>
+                <details
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget))
+                      e.currentTarget.open = false;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.currentTarget.open = false;
+                      e.currentTarget.querySelector("summary")?.focus();
+                    }
+                  }}
+                >
+                  <summary aria-label={"Actions for " + p.title}>
+                    <Ellipsis size={18} />
+                  </summary>
+                  <div>
+                    <Link href={"/playground/" + p.projectId}>
+                      <Slides size={15} />
+                      {p.status === "draft" ? "Resume draft" : "Open"}
+                    </Link>
+                    {(["rename", "delete"] as const).map((type) => (
+                      <button
+                        key={type}
+                        disabled={pending}
+                        onClick={(e) => {
+                          const menu = e.currentTarget.closest("details");
+                          if (menu) {
+                            menu.open = false;
+                            menu.querySelector("summary")?.focus();
+                          }
+                          open(type, p);
+                        }}
+                      >
+                        {type === "rename" ? (
+                          <>
+                            <Pencil size={15} />
+                            Rename
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 size={15} />
+                            Delete
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </article>
+            ))}
+          </div>
         )}
       </section>
+      {!!presentations?.length && (
+        <aside className={d.connect}>
+          <Terminal size={19} />
+          <div>
+            <strong>Connect a repository</strong>
+            <p>Run in your project folder.</p>
+          </div>
+          <Command command="repodeck init" />
+          <Link href="/new">
+            CLI setup instructions <ArrowRight size={15} />
+          </Link>
+        </aside>
+      )}
       <dialog
         ref={dialog}
         className={d.dialog}
@@ -299,5 +389,47 @@ export function Dashboard({
         </form>
       </dialog>
     </>
+  );
+}
+
+function Cover({ item: p }: { item: Presentation & { cover?: Slide } }) {
+  return (
+    <span className={d.cover} aria-hidden>
+      <span style={{ width: p.config?.aspect === "4:3" ? "75%" : "100%" }}>
+        {p.cover ? (
+          <SlideView
+            deckId={p.id}
+            slide={p.cover}
+            width={p.config?.aspect === "4:3" ? 1200 : 1600}
+            height={900}
+          />
+        ) : (
+          <Slides size={30} />
+        )}
+      </span>
+    </span>
+  );
+}
+function Info({ item: p }: { item: Presentation }) {
+  return (
+    <div className={d.info}>
+      <span className={s.badge}>
+        {p.status === "draft"
+          ? "Draft"
+          : p.status === "completed"
+            ? "Completed"
+            : "Configuration"}
+      </span>
+      {p.slideCount !== null && <span>{p.slideCount} slides</span>}
+      <time dateTime={p.updatedAt} title={p.updatedAt}>
+        Edited{" "}
+        {new Date(p.updatedAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        })}
+      </time>
+    </div>
   );
 }

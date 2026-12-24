@@ -13,10 +13,16 @@ import {Workspace,Account} from './src/components/dashboard/Workspace'
 import {Dashboard} from './src/components/dashboard/Dashboard'
 import {ConnectGuide} from './src/components/dashboard/ConnectGuide'
 import {SampleDeck} from './src/components/dashboard/SampleDeck'
+import {compose} from './src/modules/templates'
+import {TemplateGallery} from './src/components/dashboard/TemplateGallery'
 const offline=location.search==='?offline'
 const records=['configuration','draft','completed'].map((status,i)=>({id:String(i),projectId:"project-"+i,title:["New project","Release notes","Annual review"][i],repository:["studio","api","portal"][i],status,updatedAt:"2026-04-0"+(i+1)+"T12:00:00Z",slideCount:i?10:null}))
+for(const record of records.slice(1)){
+ const config={title:record.title,subtitle:record.repository,aspect:"16:9",template:record.status==="draft"?"Midnight Terminal":"Modern Corporate",font:"Inter",purpose:"Technical project overview"}
+ record.cover=compose([{type:"title",title:record.title,items:[config.subtitle],notes:"",evidenceIds:[]}],config)[0]
+}
 const member={name:"Alex Rivera",email:"alex@example.test",credits:offline?null:location.search==='?zero'?0:3}
-createRoot(document.getElementById('root')).render(<Workspace active={location.pathname} member={member}>{location.pathname==='/dashboard'?<Dashboard name={member.name} credits={member.credits} presentations={offline?null:location.search==='?data'?records:[]}/>:location.pathname==='/new'?<ConnectGuide/>:location.pathname==='/account'?<Account member={member}/>:<SampleDeck/>}</Workspace>)`,
+createRoot(document.getElementById('root')).render(<Workspace active={location.pathname+(location.search==='?view=templates'?location.search:'')} member={member}>{location.search==='?view=templates'?<><h1>Templates</h1><p style={{margin:"8px 0 28px"}}>Preview the designs available when setting up a presentation.</p><TemplateGallery/></>:location.pathname==='/dashboard'?<Dashboard name={member.name} credits={member.credits} presentations={offline?null:location.search==='?data'?records:[]}/>:location.pathname==='/new'?<ConnectGuide/>:location.pathname==='/account'?<Account member={member}/>:<SampleDeck/>}</Workspace>)`,
     },
     jsx: "automatic",
     bundle: true,
@@ -125,7 +131,7 @@ test("dashboard filters, search, sort, credits, and new presentation route", asy
   await page.getByRole("button", { name: "Drafts" }).click();
   await expect(rows).toHaveCount(1);
   await expect(
-    rows.getByRole("link", { name: "Resume draft" }),
+    rows.locator('a[href="/playground/project-1"]').first(),
   ).toHaveAttribute("href", "/playground/project-1");
   await page.getByRole("button", { name: "Completed" }).click();
   await expect(rows).toHaveCount(1);
@@ -138,12 +144,13 @@ test("dashboard filters, search, sort, credits, and new presentation route", asy
   await input.fill("review");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("portal");
-  await page.getByRole("button", { name: "Delete Annual review" }).click();
+  await page.getByLabel("Actions for Annual review").click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(rows).toHaveCount(1);
-  await expect(page.locator("dl dd")).toHaveText(["3", "1", "1", "3", "0"]);
-  await page.getByRole("link", { name: "New presentation" }).click();
+  await expect(page.locator("header")).toContainText("3");
+  await page.getByRole("link", { name: "New presentation" }).last().click();
   await expect(page).toHaveURL("http://workspace.test/new");
   await page.addScriptTag({ content: js });
   await expect(
@@ -152,5 +159,28 @@ test("dashboard filters, search, sort, credits, and new presentation route", asy
   await page.goto("http://workspace.test/dashboard?zero");
   await page.addScriptTag({ content: js });
   await expect(page.getByText(/no credits left/)).toBeVisible();
-  await expect(page.locator("dl dd")).toHaveText(["0", "0", "0", "0", "0"]);
+  await expect(page.locator("header")).toContainText("0");
+});
+
+test("workspace preferences, sidebar and template previews", async ({
+  page,
+}) => {
+  await page.route("http://workspace.test/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: html }),
+  );
+  await page.goto("http://workspace.test/dashboard?data");
+  await page.addScriptTag({ content: js });
+  await page.getByTitle("Collapse sidebar").click();
+  await page.getByTitle("Expand sidebar").click();
+  await page.getByTitle("Light theme").click();
+  await expect(page.locator('[data-theme="light"]')).toBeVisible();
+  await page.getByTitle("List view").click();
+  await page.getByTitle("Grid view").click();
+  await page.goto("http://workspace.test/dashboard?view=templates");
+  await page.addScriptTag({ content: js });
+  await expect(page.locator('[data-theme="light"]')).toBeVisible();
+  await page.getByRole("button", { name: "Preview Developer Minimal" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 });

@@ -226,6 +226,18 @@ export function preview(path: string, audit?: string) {
 	const warnings = [...missing]
 		.slice(0, 8)
 		.map((m) => `No transferred finding for ${m.slice(0, 100)}`);
+	if (
+		[...rows.values()].some(
+			(r) =>
+				/(^|\/)(readme\b|architecture\.)/i.test(r.path) &&
+				r.reason === "possibleSecret",
+		)
+	) {
+		warnings.unshift(
+			"Documentation excluded by sensitive content filter. Review README and architecture files locally.",
+		);
+		warnings.splice(8);
+	}
 	const tags = (items: string[]) =>
 		items.filter((s) => safe(s) && /^[\w.+#/ -]{1,48}$/.test(s)).slice(0, 48);
 	const total = report.statistics.totalFilesDiscovered;

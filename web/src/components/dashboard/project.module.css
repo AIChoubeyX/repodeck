@@ -1,4 +1,14 @@
-.project,
+.project {
+  --rd-muted: var(--studio-muted);
+  --rd-line: var(--studio-line);
+  --rd-lilac: var(--studio-violet);
+  color: var(--studio-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  max-width: 1240px;
+  margin: auto;
+}
+
 .connection {
   overflow-wrap: anywhere;
   color: #f5f4fb;
@@ -39,9 +49,16 @@
   min-width: 0;
 }
 .columns {
-  grid-template-columns: minmax(0, 1fr) minmax(370px, 1fr);
+  grid-template-columns: minmax(240px, 0.68fr) minmax(0, 1.32fr);
 }
-.panel,
+.panel {
+  min-width: 0;
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-radius);
+  padding: clamp(16px, 2vw, 24px);
+}
+
 .confirm {
   min-width: 0;
   background: #141419;
@@ -79,7 +96,7 @@
 }
 .project li {
   border-top: 1px solid var(--rd-line);
-  padding: 16px 0;
+  padding: 9px 0;
   display: flex;
   gap: 15px;
   font-weight: 520;
@@ -99,7 +116,7 @@
   color: var(--rd-muted);
 }
 .project fieldset {
-  gap: 16px;
+  gap: 14px;
 }
 .project label {
   display: block;
@@ -114,11 +131,11 @@
   font-weight: 420;
   font-size: 14px;
   padding: 0 12px;
-  min-height: 44px;
+  min-height: 38px;
   border-radius: 8px;
-  border: 1px solid #393943;
-  background: #0e0e12;
-  color: white;
+  border: 1px solid var(--studio-line);
+  background: var(--studio-bg);
+  color: var(--studio-ink);
   margin-top: 6px;
 }
 .select {
@@ -133,7 +150,7 @@
 .select svg {
   position: absolute;
   right: 11px;
-  top: 14px;
+  top: 11px;
   pointer-events: none;
   color: var(--rd-muted);
 }
@@ -142,11 +159,11 @@
   gap: 14px;
 }
 .project summary {
-  color: #cbbcff;
+  color: var(--studio-violet);
   font-size: 13px;
   width: fit-content;
 }
-.project details[open] summary svg:last-child {
+.project details[open] > summary svg:last-child {
   transform: rotate(180deg);
 }
 .panel p {
@@ -242,7 +259,7 @@ p.error {
   color: #ffaaa8;
   margin-bottom: 14px;
 }
-@media (max-width: 1050px) {
+@media (max-width: 960px) {
   .columns {
     grid-template-columns: 100%;
   }
@@ -295,4 +312,327 @@ p.error {
   border: 1px solid #614b31;
   border-radius: 8px;
   padding: 12px;
+}
+
+.project h3 {
+  font-size: 14px;
+  margin: 18px 0 8px;
+  font-weight: 600;
+}
+.project dl {
+  margin: 14px 0;
+  font-size: 13px;
+  border-block: 1px solid var(--studio-line);
+}
+.project .overview li {
+  font-size: 13px;
+}
+.project fieldset > h2,
+.project fieldset > p {
+  margin: 0;
+}
+.project details label {
+  margin-top: 14px;
+}
+.project details select {
+  appearance: auto;
+}
+.project p.error {
+  color: var(--studio-error);
+}
+.project :is(input, select):hover {
+  border-color: var(--studio-violet);
+}
+.primary,
+.save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--studio-accent);
+  color: white;
+  cursor: pointer;
+}
+.save {
+  background: var(--studio-raised);
+  border: 1px solid var(--studio-line);
+  color: var(--studio-ink);
+}
+.save:hover,
+.primary:hover {
+  filter: brightness(1.1);
+}
+.gallery {
+  container-type: inline-size;
+  min-width: 0;
+}
+.gallery h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-top: 30px;
+}
+.gallery details {
+  margin-top: 16px;
+}
+.tiles {
+  display: grid;
+  gap: 20px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.gallery > .tiles:first-child {
+  margin-top: 0;
+}
+.gallery[data-compact="true"] .tiles {
+  gap: 12px;
+}
+.tile {
+  min-width: 0;
+}
+.caption,
+.caption small,
+.modal header,
+.tile label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.caption,
+.modal header {
+  justify-content: space-between;
+}
+.caption {
+  margin-top: 10px;
+  font-size: 14px;
+  flex-wrap: wrap;
+  line-height: 1.35;
+}
+.caption strong {
+  font-weight: 600;
+}
+.caption small {
+  color: var(--studio-violet);
+  font-size: 12px;
+  font-weight: 510;
+}
+.tile p,
+.panel .tile p,
+.modal p {
+  font-size: 13px;
+  color: var(--studio-muted);
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.project .tile label {
+  display: flex;
+  cursor: pointer;
+  margin: 0;
+}
+.project .tile input {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--studio-accent);
+  margin: 0;
+}
+.preview {
+  display: block;
+  position: relative;
+  width: 100%;
+  cursor: zoom-in;
+  overflow: hidden;
+  border-radius: 7px;
+  outline: 1px solid var(--studio-line);
+  transition: outline-color var(--studio-speed);
+}
+.preview > span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #0c0c17ba;
+  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+}
+.preview > span svg {
+  color: inherit;
+}
+.preview:hover,
+.tile:has(:checked) .preview {
+  outline: 2px solid var(--studio-violet);
+  outline-offset: 2px;
+}
+.modal {
+  position: fixed;
+  margin: auto;
+  width: min(92vw, 100vh, 920px);
+  max-height: 92dvh;
+  padding: 18px;
+  background: var(--studio-panel);
+  color: var(--studio-ink);
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-radius);
+  box-shadow: var(--studio-shadow);
+}
+.modal::backdrop {
+  background: #090812cc;
+}
+.modal header {
+  margin-bottom: 14px;
+}
+.modal button {
+  padding: 8px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.modal button:hover {
+  background: var(--studio-raised);
+}
+.modal p {
+  margin-top: 12px;
+}
+.concept {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: #202322;
+  color: #deff80;
+  container-type: inline-size;
+  text-align: left;
+}
+.concept span,
+.concept strong {
+  position: absolute;
+  left: 7%;
+  top: 11%;
+  font: 500 3cqw monospace;
+  text-transform: uppercase;
+}
+.concept strong {
+  top: 34%;
+  font-weight: 650;
+  font-family: sans-serif;
+  font-size: 11cqw;
+  line-height: 0.93;
+  letter-spacing: -0.06em;
+  text-transform: none;
+}
+.concept i {
+  position: absolute;
+  right: 6%;
+  top: 10%;
+  width: 42%;
+  height: 36%;
+  background: currentColor;
+  border-radius: 2cqw;
+  z-index: -1;
+}
+.concept i + i {
+  top: 50%;
+  width: 20%;
+  height: 40%;
+  opacity: 0.65;
+}
+.concept i:last-child {
+  right: 28%;
+  opacity: 0.35;
+}
+.concept[data-design="Editorial Pro"] {
+  background: #ffe9d4;
+  color: #882215;
+}
+.concept[data-design="Editorial Pro"] strong {
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+.concept[data-design="Editorial Pro"] i {
+  height: 130%;
+  width: 10%;
+  top: -10%;
+  right: 12%;
+  transform: skew(-18deg);
+  border-radius: 0;
+}
+.concept[data-design="Editorial Pro"] i + i {
+  right: 24%;
+}
+.concept[data-design="Editorial Pro"] i:last-child {
+  right: 36%;
+}
+.concept[data-design="Blueprint"] {
+  background: #1342bb;
+  color: white;
+}
+.concept[data-design="Blueprint"] i {
+  aspect-ratio: 1;
+  height: auto;
+  width: 36%;
+  top: 18%;
+  background: none;
+  border: 0.35cqw solid;
+  border-radius: 0;
+  transform: rotate(15deg);
+}
+.concept[data-design="Blueprint"] i + i {
+  transform: rotate(45deg);
+}
+.concept[data-design="Blueprint"] i:last-child {
+  right: 6%;
+  transform: rotate(75deg);
+}
+.concept[data-design="Pitch Deck Pro"] {
+  background: #fe5b39;
+  color: #201325;
+}
+.concept[data-design="Pitch Deck Pro"] i {
+  aspect-ratio: 1;
+  width: 54%;
+  height: auto;
+  top: 26%;
+  right: -8%;
+  border-radius: 50%;
+}
+.concept[data-design="Pitch Deck Pro"] i + i {
+  top: 12%;
+}
+.concept[data-design="Pitch Deck Pro"] i:last-child {
+  top: -2%;
+}
+.concept[data-design="Research Modern"] {
+  background: #cbebeb;
+  color: #134846;
+}
+.concept[data-design="Research Modern"] i {
+  width: 12%;
+  height: 75%;
+  top: auto;
+  bottom: 10%;
+  border-radius: 0;
+}
+.concept[data-design="Research Modern"] i + i {
+  right: 20%;
+  height: 55%;
+}
+.concept[data-design="Research Modern"] i:last-child {
+  right: 34%;
+  height: 34%;
+}
+@container (max-width:500px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:330px) {
+  .tiles {
+    grid-template-columns: 100%;
+  }
 }

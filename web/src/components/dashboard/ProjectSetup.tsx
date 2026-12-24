@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   GitBranch,
-  LockKeyhole,
   SlidersHorizontal,
   FileCode2,
   ChevronDown,
@@ -15,11 +14,13 @@ import {
   fonts,
   purposes,
   templates,
+  type Config,
   type Project,
   type Presentation,
 } from "@/modules/projects/schema";
 import { story, intelligence } from "@/modules/generation/plan";
 import { config as settings } from "@/modules/projects/schema";
+import { TemplateGallery } from "./TemplateGallery";
 import s from "./project.module.css";
 
 function Choice({
@@ -72,7 +73,7 @@ export function ProjectSetup({
   const busy =
     status === "saving" || status === "generating" || status === "generated";
   const review = intelligence(project);
-  const [current, setCurrent] = useState(
+  const [current, setCurrent] = useState<Config>(
     config ?? {
       title: presentation.title,
       subtitle: "",
@@ -188,7 +189,7 @@ export function ProjectSetup({
     <div className={s.project}>
       <div className={s.label}>
         <GitBranch size={16} aria-hidden />
-        Playground
+        New presentation
       </div>
       <h1>{project.name}</h1>
       <div className={s.columns}>
@@ -208,35 +209,48 @@ export function ProjectSetup({
             <p>
               {review.eligibility.reason} {review.eligibility.action}
             </p>
-            <h3>Capabilities and methods</h3>
+            <h3>Key findings</h3>
             <ul>
-              {[...review.features, ...review.methods].slice(0, 7).map((f) => (
+              {review.features.slice(0, 2).map((f) => (
                 <li key={f.id}>{f.text}</li>
               ))}
             </ul>
-            <h3>Architecture</h3>
-            <p style={{ overflowWrap: "anywhere" }}>
-              {review.imports.length
-                ? "Local imports · " + review.imports.join(", ")
-                : "No verified links"}
-            </p>
-            <p style={{ overflowWrap: "anywhere" }}>
-              {review.modules.join(", ")}
-            </p>
-            {review.documentation.map((d) => (
-              <p key={d.id}>
-                <strong>
-                  {d.key} · {d.status}
-                </strong>{" "}
-                {d.text}
+            <details className={s.inspect}>
+              <summary>
+                Technical details <ChevronDown size={14} />
+              </summary>
+              <h3>Capabilities and methods</h3>
+              <ul>
+                {[...review.features, ...review.methods]
+                  .slice(0, 7)
+                  .map((f) => (
+                    <li key={f.id}>{f.text}</li>
+                  ))}
+              </ul>
+              <h3>Architecture</h3>
+              <p style={{ overflowWrap: "anywhere" }}>
+                {review.imports.length
+                  ? "Local imports · " + review.imports.join(", ")
+                  : "No verified links"}
               </p>
-            ))}
+              <p style={{ overflowWrap: "anywhere" }}>
+                {review.modules.join(", ")}
+              </p>
+              {review.documentation.map((d) => (
+                <p key={d.id}>
+                  <strong>
+                    {d.key} · {d.status}
+                  </strong>{" "}
+                  {d.text}
+                </p>
+              ))}
+            </details>
             <p>{review.limitations[review.limitations.length - 1]}</p>
             <dl>
               {[
                 ["Languages", project.languages.join(", ") || "None detected"],
                 [
-                  "Detected or declared frameworks",
+                  "Frameworks",
                   project.frameworks.join(", ") || "None detected",
                 ],
                 [
@@ -320,7 +334,9 @@ export function ProjectSetup({
               Source inspection
             </h2>
             <details className={s.inspect}>
-              <summary>Inspect source findings</summary>
+              <summary>
+                Inspect source findings <ChevronDown size={14} />
+              </summary>
               {findings.length ? (
                 <>
                   <ol>{findings.slice(0, 5).map(row)}</ol>
@@ -374,23 +390,6 @@ export function ProjectSetup({
                 defaultValue={config?.subtitle ?? ""}
               />
             </label>
-            <label>
-              Project description (owner context, unverified)
-              <input
-                name="description"
-                maxLength={125}
-                defaultValue={config?.description ?? ""}
-                placeholder={review.purpose}
-              />
-            </label>
-            <label>
-              Outline emphasis
-              <select name="focus" defaultValue={config?.focus ?? "default"}>
-                <option value="default">Recommended</option>
-                <option value="operations">Domain operations</option>
-                <option value="api">API endpoints</option>
-              </select>
-            </label>
             <div className={s.pair}>
               <Choice
                 name="count"
@@ -405,35 +404,45 @@ export function ProjectSetup({
                 options={aspects}
               />
             </div>
-            <Choice
-              name="purpose"
-              label="Presentation purpose"
-              value={config?.purpose ?? purposes[0]}
-              options={purposes}
-            />
-            <Choice
-              name="font"
-              label="Font"
-              value={config?.font ?? fonts[0]}
-              options={fonts}
-            />
-            <Choice
-              name="template"
-              label="Design template"
-              value={config?.template ?? templates[0]}
-              options={templates}
-            />
+            <div className={s.pair}>
+              <Choice
+                name="purpose"
+                label="Presentation purpose"
+                value={config?.purpose ?? purposes[0]}
+                options={purposes}
+              />
+              <Choice
+                name="font"
+                label="Font"
+                value={config?.font ?? fonts[0]}
+                options={fonts}
+              />
+            </div>
             <details>
               <summary>
-                <LockKeyhole size={14} aria-hidden />
-                Premium designs <ChevronDown aria-hidden size={14} />
+                Advanced preferences <ChevronDown size={14} />
               </summary>
-              <p>
-                Planned designs include Bento Studio, Editorial Pro, Blueprint,
-                Pitch Deck Pro and Research Modern.
-              </p>
+              <label>
+                Project description (owner context, unverified)
+                <input
+                  name="description"
+                  maxLength={125}
+                  defaultValue={config?.description ?? ""}
+                  placeholder={review.purpose}
+                />
+              </label>
+              <label>
+                Outline emphasis
+                <select name="focus" defaultValue={config?.focus ?? "default"}>
+                  <option value="default">Recommended</option>
+                  <option value="operations">Domain operations</option>
+                  <option value="api">API endpoints</option>
+                </select>
+              </label>
             </details>
-            <button className="rd-btn rd-secondary" type="submit">
+            <h2>Design template</h2>
+            <TemplateGallery config={current} />
+            <button className={s.save} type="submit">
               {status === "saving" ? "Saving…" : "Save configuration"}
             </button>
 
@@ -493,13 +502,17 @@ export function ProjectSetup({
                   <input
                     type="checkbox"
                     checked={reviewed}
-                    onChange={(e) => setReviewed(e.target.checked)}
+                    onChange={(e) => {
+                      setReviewed(e.target.checked);
+                      setApproved(false);
+                    }}
                   />
                   I reviewed the repository findings and coverage.
                 </label>
                 <label className={s.choice}>
                   <input
                     type="checkbox"
+                    disabled={!reviewed || !mode}
                     checked={approved}
                     onChange={(e) => setApproved(e.target.checked)}
                   />
@@ -508,7 +521,7 @@ export function ProjectSetup({
                     : "I approve spending 1 credit for a successful deterministic deck."}
                 </label>
                 <button
-                  className="rd-btn rd-primary"
+                  className={s.primary}
                   id="generate"
                   type="submit"
                   disabled={

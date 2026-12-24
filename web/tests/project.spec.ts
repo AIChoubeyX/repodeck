@@ -1,3 +1,13 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import sharp from "sharp";
+import { PDFDocument } from "pdf-lib";
+import { merge, snapshot } from "../src/modules/presentation-documents/save";
+import { normalize } from "../src/modules/presentation-documents/image";
+import { project, transfer } from "../src/modules/projects/schema";
+import { input, assemble } from "../src/modules/generation/service";
+import { story } from "../src/modules/generation/plan";
 import { test, expect } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -31,7 +41,7 @@ const plan=[
 ].map(([type,title,items,evidenceIds])=>({type,title,items,evidenceIds,notes:"Review the orchard route handler and database migration in the repository."}))
 const {count,...settings}=config
 const deck=documentSchema.parse({...settings,id:"820e561a-2ec5-436b-b1e5-374120c3c2d6",projectId:"720e561a-2ec5-436b-b1e5-374120c3c2d6",createdAt:"2026-04-01T00:00:00Z",updatedAt:"2026-04-01T00:00:00Z",version:1,width:aspect==="4:3"?1200:1600,height:900,mode:"deterministic",slides:compose(plan,config),evidence:project.findings.map((f,i)=>({...f,id:i>1?"f"+i:i?"b":"a"})),revision:1})
-createRoot(document.getElementById('root')).render(location.pathname==="/draft"?<Workspace active="/playground" member={member}><DraftViewer deck={deck} title={deck.title} repository={project.name}/></Workspace>:location.pathname==="/project"?<Workspace active="/playground" member={member}><ProjectSetup project={project} presentation={presentation} credits={member.credits} aiAvailable/></Workspace>:<ConfirmTerminal {...member} pending={location.pathname!=="/expired"} id="820e561a-2ec5-436b-b1e5-374120c3c2d6"/>)`,
+createRoot(document.getElementById('root')).render(location.pathname==="/draft"?<Workspace editor active="/playground" member={member}><DraftViewer deck={window.savedDeck??deck} title={deck.title} repository={project.name}/></Workspace>:location.pathname==="/project"?<Workspace active="/playground" member={member}><ProjectSetup project={project} presentation={presentation} credits={member.credits} aiAvailable/></Workspace>:<ConfirmTerminal {...member} pending={location.pathname!=="/expired"} id="820e561a-2ec5-436b-b1e5-374120c3c2d6"/>)`,
     },
     jsx: "automatic",
     bundle: true,
@@ -213,9 +223,9 @@ for (const [width, query] of [
     );
     await page.goto("https://workspace.test/draft" + query);
     await page.addScriptTag({ content: js });
-    await expect(
-      page.getByRole("heading", { name: "Orchard service" }),
-    ).toBeVisible();
+    await expect(page.getByLabel("Presentation title")).toHaveValue(
+      "Orchard service",
+    );
     const preview = page.getByRole("group", { name: "Slide preview" });
     await expect(preview).toContainText("Orchard");
     if (process.env.REPODECK_SCREENSHOTS === "1")
@@ -223,20 +233,31 @@ for (const [width, query] of [
         path: "../.repodeck-local/quality/draft-title-" + width + ".png",
         fullPage: true,
       });
-    await expect(
-      page
-        .getByRole("navigation", { name: "Slide thumbnails" })
-        .getByRole("button"),
-    ).toHaveCount(5);
+    if (width === 390)
+      await expect(page.getByText(/larger screen/)).toBeVisible();
+    else
+      await expect(
+        page
+          .getByRole("navigation", { name: "Slide thumbnails" })
+          .getByRole("button", { name: /^Slide \d+,/ }),
+      ).toHaveCount(5);
     await expect(
       page.getByRole("button", { name: "Previous slide" }),
     ).toBeDisabled();
     await page.getByRole("button", { name: "Next slide" }).click();
     await expect(preview).toContainText("Inside");
-    await expect(
-      page.getByText("src/routes/orchard.ts:19").first(),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Slide 4, architecture" }).click();
+    if (width > 390) {
+      await page.getByRole("button", { name: "Evidence", exact: true }).click();
+      await expect(
+        page.getByText("src/routes/orchard.ts:19").first(),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Evidence", exact: true }).click();
+    }
+    if (width === 390) {
+      for (let i = 0; i < 2; i++)
+        await page.getByRole("button", { name: "Next slide" }).click();
+    } else
+      await page.getByRole("button", { name: "Slide 4, architecture" }).click();
     await expect(preview).toContainText("Request");
     await expect(preview).toContainText("src/routes/orchard.ts");
     await page.evaluate(() => document.fonts.ready);
@@ -259,3 +280,222 @@ for (const [width, query] of [
     ).toBeDisabled();
     await expect(preview).toContainText("What");
   });
+
+test("owned draft edits persist and both downloads avoid generation", async ({
+  page,
+}) => {
+  const requireLocal = createRequire(resolve("package.json"));
+  const { preview } = requireLocal("../cli/dist/init.js");
+  const payload = transfer.parse(
+    preview(resolve("../fixtures/quality/harvest")),
+  );
+  const { fingerprint, ...fields } = payload;
+  expect(fingerprint).toHaveLength(64);
+  const source = project.parse({ ...fields, id: crypto.randomUUID() });
+  const request = input.parse({
+    id: crypto.randomUUID(),
+    requestId: crypto.randomUUID(),
+    mode: "deterministic",
+    consent: true,
+    reviewed: true,
+    config: {
+      title: "Orchard harvests",
+      subtitle: "",
+      count: 5,
+      font: "Inter",
+      aspect: "16:9",
+      template: "Developer Minimal",
+      purpose: "Technical project overview",
+    },
+  });
+  const { plan, evidence } = story(source, request.config);
+  let saved = assemble(request, source, plan, evidence);
+  const files = new Map<string, Buffer>();
+  const calls: string[] = [];
+  await page.setViewportSize({ width: 1540, height: 1000 });
+  await page.route("https://workspace.test/**", async (r) => {
+    const req = r.request(),
+      url = new URL(req.url());
+    if (url.pathname === "/draft")
+      return r.fulfill({ contentType: "text/html", body: html });
+    calls.push(url.pathname);
+    if (url.pathname === "/api/v1/draft") {
+      const data = snapshot.parse(req.postDataJSON());
+      const next = merge(saved, data);
+      if (!next) return r.fulfill({ status: 409 });
+      saved = next;
+      return r.fulfill({ json: { ok: true } });
+    }
+    if (url.pathname === "/api/v1/assets") {
+      if (req.method() === "POST") {
+        const file = await normalize(req.postDataJSON());
+        expect(file.id).toBe(saved.id);
+        const assetId = crypto.randomUUID();
+        files.set(assetId, Buffer.from(file.encoded, "base64"));
+        return r.fulfill({
+          json: { assetId, width: file.width, height: file.height },
+        });
+      }
+      const image = files.get(url.searchParams.get("id")!);
+      if (image && url.searchParams.get("deck") === saved.id)
+        return r.fulfill({ contentType: "image/png", body: image });
+    }
+    return r.fulfill({ status: 404 });
+  });
+  page.on("pageerror", (e) => console.log(e.message.slice(0, 160)));
+  page.setDefaultTimeout(18000);
+  async function render() {
+    await page.evaluate(
+      (deck) => Object.assign(window, { savedDeck: deck }) && true,
+      saved,
+    );
+    await page.addScriptTag({ content: js });
+  }
+  await page.goto("https://workspace.test/draft");
+  await render();
+  const canvas = page.getByRole("group", { name: "Slide preview" });
+  const title = "Harvest log";
+  await canvas
+    .locator("text")
+    .filter({ hasText: /Orchard\s*harvests/ })
+    .first()
+    .locator("tspan")
+    .first()
+    .dblclick();
+  if (process.env.REPODECK_PHASE7)
+    await page.screenshot({ path: "../.repodeck-local/phase7/text.png" });
+  await page.getByLabel("Text content").fill(title);
+  await page.getByRole("button", { name: "Italic", exact: true }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await page.getByLabel("Slide 1 actions").click();
+  await page.getByRole("button", { name: "Blank after" }).click();
+  await page.getByRole("button", { name: "+ Text", exact: true }).click();
+  await page.getByLabel("Text content").fill("Harvest review");
+  async function upload(color: string) {
+    const buffer = await sharp({
+      create: { width: 460, height: 172, channels: 4, background: color },
+    })
+      .composite([
+        {
+          input: Buffer.from(
+            '<svg width="460" height="172"><circle cx="95" cy="85" r="50" fill="#ffe096"/><path d="M190 50H410M190 85H375M190 120H340" stroke="white" stroke-width="14"/></svg>',
+          ),
+        },
+      ])
+      .png()
+      .toBuffer();
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: "mark.png", mimeType: "image/png", buffer });
+  }
+  await upload("#246052");
+  await expect(canvas.locator("image")).toHaveCount(1);
+  const first = await canvas.locator("image").getAttribute("href");
+  await page.getByRole("button", { name: "Replace image" }).click();
+  await upload("#5344ac");
+  await expect(canvas.locator("image")).not.toHaveAttribute("href", first!);
+  if (process.env.REPODECK_PHASE7) {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: "../.repodeck-local/phase7/image.png" });
+  }
+  const box = await canvas.locator("image").boundingBox();
+  await page.mouse.move(box!.x + 20, box!.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box!.x + 20, box!.y + 145, { steps: 5 });
+  await page.mouse.up();
+  await page.getByLabel("Slide 2 actions").click();
+  await page.getByRole("button", { name: "Move down" }).click();
+  await expect
+    .poll(
+      () =>
+        saved.slides[2]?.elements.some((e) => e.type === "image" && e.y > 110),
+      { timeout: 15000 },
+    )
+    .toBeTruthy();
+  expect(
+    saved.slides[0].elements.some(
+      (e) =>
+        e.content === title &&
+        e.edited &&
+        e.style.italic &&
+        !e.evidenceIds.length,
+    ),
+  ).toBe(true);
+  await page.reload();
+  await render();
+  await expect(canvas).toContainText(/Harvest\s*log/);
+  await page.getByRole("button", { name: "Slide 3, blank" }).click();
+  await expect(canvas.locator("image")).toHaveCount(1);
+  const out = "../.repodeck-local/phase6";
+  if (process.env.REPODECK_SCREENSHOTS === "1") {
+    mkdirSync(out, { recursive: true });
+    await canvas.locator("image").click();
+    await page.screenshot({ path: out + "/editor.png", fullPage: true });
+    await page.getByRole("button", { name: "Slide 1, title" }).click();
+    await canvas.locator("text").filter({ hasText: title }).first().click();
+    await page.screenshot({ path: out + "/text.png", fullPage: true });
+  }
+  for (const format of ["PDF", "PPTX"]) {
+    if (format === "PPTX") await page.keyboard.press("Escape");
+    const pending = page.waitForEvent("download", { timeout: 20000 });
+    await page.locator("summary").filter({ hasText: "Export" }).click();
+    await page.getByRole("button", { name: "Download " + format }).click();
+    const file = await pending;
+    const data = readFileSync(await file.path());
+    if (format === "PDF") {
+      const pdf = await PDFDocument.load(data);
+      expect(pdf.getPageCount()).toBe(6);
+      expect(pdf.getPage(0).getSize()).toEqual({ width: 960, height: 540 });
+    } else {
+      const zip = await requireLocal("jszip").loadAsync(data);
+      expect(
+        Object.keys(zip.files).filter((n) =>
+          /^ppt\/slides\/slide\d+\.xml$/.test(n),
+        ),
+      ).toHaveLength(6);
+      expect(await zip.file("ppt/slides/slide1.xml").async("string")).toContain(
+        title,
+      );
+      expect(await zip.file("ppt/slides/slide3.xml").async("string")).toContain(
+        "<p:pic>",
+      );
+      expect(zip.file("ppt/notesSlides/notesSlide1.xml")).toBeTruthy();
+    }
+    if (process.env.REPODECK_SCREENSHOTS === "1")
+      await file.saveAs(out + "/" + file.suggestedFilename());
+  }
+  expect(new Set(calls)).toEqual(new Set(["/api/v1/draft", "/api/v1/assets"]));
+});
+
+test("editor fit, zoom, presentation keyboard and exit", async ({ page }) => {
+  await page.route("https://workspace.test/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: html }),
+  );
+  await page.goto("https://workspace.test/draft");
+  await page.addScriptTag({ content: js });
+  const canvas = page.getByRole("group", { name: "Slide preview" });
+  for (const [width, height] of [
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(canvas).toBeInViewport({ ratio: 0.98 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.getByTitle("Zoom in").click();
+  await expect(page.getByTitle("Reset zoom")).toHaveText("125%");
+  await page.getByTitle("Fit to screen").click();
+  await expect(page.getByTitle("Reset zoom")).toHaveText("100%");
+  await page.getByRole("button", { name: "Present", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Presentation mode" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toContainText("Inside");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

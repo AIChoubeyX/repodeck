@@ -31,6 +31,12 @@ export function textLines(
   size: number,
   font?: string,
 ) {
+  if (content.includes("\n"))
+    return content
+      .split("\n")
+      .flatMap((line): string[] =>
+        line.trim() ? textLines(line, width, size, font) : [""],
+      );
   const lines: string[] = [];
   let line = "",
     used = 0;
@@ -61,6 +67,16 @@ export function textLines(
   return lines;
 }
 
+export function fitSize(e: Element) {
+  let size = e.style.size ?? 24;
+  while (
+    size > 1 &&
+    textLines(e.content, e.width - 8, size, e.style.font).length * size * 1.22 >
+      e.height
+  )
+    size--;
+  return size;
+}
 export function compose(plan: PlanSlide[], config: Config): Slide[] {
   const w = config.aspect === "16:9" ? 1600 : 1200;
   const terminal = config.template === "Midnight Terminal";

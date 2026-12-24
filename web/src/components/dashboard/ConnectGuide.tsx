@@ -18,14 +18,16 @@ export function ConnectGuide() {
       <div className={d.guide}>
         <ol>
           <li>
-            <h2>Install the CLI locally</h2>
-            <p>
-              RepoDeck builds presentations from software repositories. The CLI
-              is not published on npm yet. With Node.js and npm installed, open
-              the <code>cli/</code> directory of your local RepoDeck checkout
-              and run these commands in order.
-            </p>
-            <Command command={"npm ci\nnpm run build\nnpm link"} />
+            <details>
+              <summary>First time? Install the CLI locally</summary>
+              <p>
+                RepoDeck builds presentations from software repositories. The
+                CLI is not published on npm yet. With Node.js and npm installed,
+                open the <code>cli/</code> directory of your local RepoDeck
+                checkout and run these commands in order.
+              </p>
+              <Command command={"npm ci\nnpm run build\nnpm link"} />
+            </details>
           </li>
           <li>
             <h2>Open the repository you want to present</h2>
@@ -41,8 +43,14 @@ export function ConnectGuide() {
             <p>
               Follow the terminal prompts. Open the authorization link, sign in
               and confirm the connection for your own session. Review what the
-              CLI will share before approving the upload. Follow the project
-              link to configure your presentation.
+              CLI will share before approving the upload.{" "}
+            </p>
+          </li>
+          <li>
+            <h2>Continue in the browser</h2>
+            <p>
+              Follow the project link in your terminal to review the repository,
+              choose a design and configure your presentation.
             </p>
           </li>
         </ol>

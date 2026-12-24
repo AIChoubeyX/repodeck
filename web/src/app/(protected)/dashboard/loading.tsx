@@ -1,10 +1,12 @@
 import s from "@/components/dashboard/workspace.module.css";
 export default function Loading() {
   return (
-    <div className={s.shell}>
-      <p className={s.main} role="status">
-        Loading your workspace…
-      </p>
-    </div>
+    <main className={s.shell} role="status" aria-label="Loading presentations">
+      <div className={s.loading}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} />
+        ))}
+      </div>
+    </main>
   );
 }

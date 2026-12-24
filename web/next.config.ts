@@ -1,5 +1,16 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  webpack(config, { isServer, webpack }) {
+    // PptxGenJS marks these Node-only imports as disabled in its browser map.
+    if (!isServer)
+      config.plugins.push(
+        new webpack.IgnorePlugin({
+          resourceRegExp: /^node:(fs|https)$/,
+          contextRegExp: /pptxgenjs/,
+        }),
+      );
+    return config;
+  },
   poweredByHeader: false,
   serverExternalPackages: ["firebase-admin"],
   async headers() {

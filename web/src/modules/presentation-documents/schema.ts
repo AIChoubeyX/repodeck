@@ -26,6 +26,7 @@ const element = z
       fill: color.optional(),
       color: color.optional(),
       size: z.number().min(8).max(160).optional(),
+      italic: z.boolean().optional(),
       weight: z.number().min(100).max(1000).optional(),
       font: text.max(120).optional(),
       align: z.enum(["left", "center", "right"]).optional(),
@@ -33,6 +34,7 @@ const element = z
     }),
     content: text.max(600),
     evidenceIds: refs,
+    edited: z.boolean().optional(),
     assetId: id.optional(),
   })
   .refine((e) => e.type !== "image" || !!e.assetId);
@@ -56,7 +58,7 @@ export type PlanSlide = {
   notes: string;
   evidenceIds: string[];
 };
-const slide = z.strictObject({
+export const slide = z.strictObject({
   id,
   type: kinds,
   layout: id,
@@ -109,7 +111,6 @@ export const documentSchema = z
     )
       fail();
     for (const s of d.slides) {
-      if (!s.elements.length && s.type !== "blank") fail();
       for (const item of [s, ...s.elements]) {
         if (ids.has(item.id) || item.evidenceIds.some((k) => !evidence.has(k)))
           fail();

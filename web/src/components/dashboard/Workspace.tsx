@@ -1,3 +1,14 @@
+"use client";
+import { useState, useSyncExternalStore } from "react";
+import {
+  PanelLeft,
+  FilePenLine,
+  Presentation,
+  PanelsTopLeft,
+  Sun,
+  Moon,
+  ChevronsUpDown,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -24,50 +35,137 @@ function Avatar({ member }: { member: Member }) {
 }
 
 const nav = [
-  ["/dashboard", "Dashboard", LayoutDashboard],
+  ["/dashboard", "Overview", LayoutDashboard],
+  ["/dashboard?view=all", "Presentations", Presentation],
+  ["/dashboard?view=draft", "Drafts", FilePenLine],
+  ["/dashboard?view=templates", "Templates", PanelsTopLeft],
   ["/new", "Connect CLI", Terminal],
   ["/account", "Account", UserRound],
 ] as const;
 
+function getTheme() {
+  try {
+    return localStorage.getItem("studio-theme") === "light";
+  } catch {
+    return false;
+  }
+}
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
 export function Workspace({
   active,
+  editor = false,
   member,
   children,
 }: {
   active: string;
+  editor?: boolean;
   member: Member;
   children: ReactNode;
 }) {
+  const stored = useSyncExternalStore(subscribe, getTheme, () => false);
+  const [override, setOverride] = useState<boolean>();
+  const light = override ?? stored;
+  const [collapsed, collapse] = useState(false);
+  const [mobile, show] = useState(false);
+  const ThemeIcon = light ? Moon : Sun;
+  const theme = light ? "light" : "dark";
+  if (editor)
+    return (
+      <main className={s.shell} data-theme={theme}>
+        {children}
+      </main>
+    );
   return (
-    <div className={s.shell}>
-      <header className={s.header}>
+    <div className={s.shell} data-theme={theme} data-collapsed={collapsed}>
+      <div className={s.mobile}>
         <Brand />
+        <button
+          aria-label="Toggle navigation"
+          aria-expanded={mobile}
+          onClick={() => show(!mobile)}
+        >
+          <PanelLeft size={20} />
+        </button>
+      </div>
+      <header className={s.header} data-open={mobile}>
+        <div className={s.top}>
+          <Brand />
+          <button
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            onClick={() => collapse(!collapsed)}
+          >
+            <PanelLeft size={17} />
+          </button>
+        </div>
         <nav aria-label="Workspace">
           {nav.map(([href, title, Icon]) => (
             <Link
               key={href}
               href={href}
+              aria-label={title}
+              title={title}
               aria-current={active === href ? "page" : undefined}
+              onClick={() => show(false)}
             >
-              <Icon size={16} aria-hidden="true" />
-              {title}
+              <Icon size={17} />
+              <span>{title}</span>
             </Link>
           ))}
         </nav>
         <div className={s.controls}>
-          <Link className={s.balance} href="/pricing">
-            <Coins size={16} aria-hidden="true" />
-            {member.credits === null
-              ? "Pricing"
-              : `${member.credits} ${member.credits === 1 ? "credit" : "credits"}`}
-          </Link>
-          <Link
-            href="/account"
-            aria-label={`Account settings for ${member.name || member.email}`}
+          <button
+            title={light ? "Dark theme" : "Light theme"}
+            onClick={() => {
+              setOverride(!light);
+              try {
+                localStorage.setItem("studio-theme", light ? "dark" : "light");
+              } catch {
+                /* Session only */
+              }
+            }}
           >
-            <Avatar member={member} />
+            <ThemeIcon size={17} />
+            <span>{light ? "Dark theme" : "Light theme"}</span>
+          </button>
+          <Link className={s.balance} href="/pricing" title="Upgrade">
+            <Coins size={17} />
+            <span>
+              {member.credits === null
+                ? "Pricing"
+                : member.credits +
+                  (member.credits === 1 ? " credit" : " credits")}
+              <small>Free plan</small>
+            </span>
+            <span>Upgrade</span>
           </Link>
-          <LogoutButton className={s.logout} />
+          <details
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                e.currentTarget.open = false;
+            }}
+          >
+            <summary aria-label="Profile menu">
+              <Avatar member={member} />
+              <span>{member.name || member.email}</span>
+              <ChevronsUpDown size={15} />
+            </summary>
+            <div>
+              <Link href="/account">
+                <UserRound size={16} /> Account settings
+              </Link>
+              <LogoutButton className={s.logout} />
+            </div>
+          </details>
         </div>
       </header>
       <main className={active === "/playground" ? s.studio : s.main}>

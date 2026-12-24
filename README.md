@@ -1,6 +1,16 @@
 # RepoDeck
 
-Start with the [presentation generation guide](docs/PHASE5.md) for setup, migration order, consent, credit accounting and testing. Run `repodeck init` from your repository after installing the CLI. The [workspace guide](docs/PHASE4.md) covers the device protocol. Direct editing and exports are planned.
+Start with the [presentation generation guide](docs/PHASE5.md) for setup, migration order, consent, credit accounting and testing. Run `repodeck init` from your repository after installing the CLI. The [workspace guide](docs/PHASE4.md) covers the device protocol. Draft editing and PDF and PowerPoint downloads are available in the playground.
+
+## Editor setup
+
+Apply pending SQL files in Supabase SQL Editor in filename order. For a Phase 5 database, run `supabase/migrations/202612220001_slide_edits.sql` once, then `supabase/migrations/202612230001_editor_assets.sql` once. Skip any migration already installed. The latter adds a private table for normalized images, owner-checked service functions and dashboard covers. No public bucket or new environment variables are required.
+
+Run `npm ci` in `web` after pulling these changes, then `npm run dev`. Use `repodeck init` inside your project or resume an existing draft from the dashboard. Double-click text and edit it in the inspector. Drag a selected box or its lower-right handle. Paste an image with the canvas focused. Ctrl/Cmd+Z undoes edits and Ctrl/Cmd+Shift+Z redoes them. Wait for Saved before leaving. If another editor saved first, download the local copy before refreshing.
+
+PNG, JPEG and WebP files may be up to 4 MiB, 12 megapixels and 6000 pixels on either axis. Uploads are re-encoded as PNG up to 1600 pixels per side and 2 MiB each. Each presentation has 24 asset slots including recent replacements. Unreferenced images older than one day are removed on the next upload. Deleting the presentation removes its assets. Drafts allow 60 slides and 400 KB of JSON. Export uses the current browser document with a 40 MB limit on encoded image occurrences. PDF uses standard fonts and rasterizes unsupported glyph lines. PowerPoint may substitute unavailable fonts and approximate corner radii. Edits and exports use no generation credits.
+
+Python examples and coding exercises under `fixtures/` are scanner regression inputs. Production code is TypeScript. The test-only environment flag `REPODECK_SCREENSHOTS=1` retains review artifacts under `.repodeck-local/`.
 
 See the [intelligence report contract](INTELLIGENCE.md) for ranked local findings, AI provenance, source coverage and review requirements.
 

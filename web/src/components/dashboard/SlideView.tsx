@@ -1,12 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { assetURL } from "@/modules/presentation-documents/assets";
+import { memo, useLayoutEffect, useRef } from "react";
 import type { Element, Slide } from "@/modules/presentation-documents/schema";
-import { textLines } from "@/modules/templates";
+import { fitSize, textLines } from "@/modules/templates";
 
 function Label({ element }: { element: Element }) {
   const { x, y, width, height, content, style } = element;
-  const size = style.size ?? 24;
+  const size = fitSize(element);
   const lines = textLines(content, width - 8, size, style.font);
   const leading = size * 1.22;
   const start = y + (height - lines.length * leading) / 2 + size * 0.96;
@@ -47,6 +48,7 @@ function Label({ element }: { element: Element }) {
       fill={style.color ?? "#151525"}
       fontFamily={font}
       fontSize={size}
+      fontStyle={style.italic ? "italic" : "normal"}
       fontWeight={style.weight ?? 400}
       textAnchor={center ? "middle" : right ? "end" : "start"}
     >
@@ -64,7 +66,7 @@ function Label({ element }: { element: Element }) {
   );
 }
 
-function Graphic({ element }: { element: Element }) {
+function Graphic({ element, deckId }: { element: Element; deckId?: string }) {
   const { type, x, y, width: w, height: h, style, content } = element;
   const fill = style.fill ?? "none";
   switch (type) {
@@ -89,7 +91,16 @@ function Graphic({ element }: { element: Element }) {
         />
       );
     case "image":
-      return null; // No asset resolver until the editor milestone.
+      return deckId && element.assetId ? (
+        <image
+          href={assetURL(deckId, element.assetId)}
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      ) : null;
     default:
       return (
         <>
@@ -107,11 +118,13 @@ function Graphic({ element }: { element: Element }) {
   }
 }
 
-export function SlideView({
+export const SlideView = memo(function SlideView({
+  deckId,
   slide,
   width,
   height,
 }: {
+  deckId?: string;
   slide: Slide;
   width: number;
   height: number;
@@ -135,9 +148,9 @@ export function SlideView({
         .sort((a, b) => a.z - b.z)
         .map((el) => (
           <g key={el.id} data-element={el.id}>
-            <Graphic element={el} />
+            <Graphic deckId={deckId} element={el} />
           </g>
         ))}
     </svg>
   );
-}
+});

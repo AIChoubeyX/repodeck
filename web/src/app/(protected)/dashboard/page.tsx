@@ -1,3 +1,4 @@
+import { TemplateGallery } from "@/components/dashboard/TemplateGallery";
 import { requireMember } from "@/modules/users";
 import { listPresentations } from "@/modules/projects";
 import { Workspace } from "@/components/dashboard/Workspace";
@@ -10,17 +11,32 @@ export default async function DashboardPage({
   searchParams: Promise<{ view?: string | string[] }>;
 }) {
   const member = await requireMember("/dashboard");
-  const presentations = await listPresentations();
-  const view = (await searchParams).view === "draft" ? "draft" : "all";
+  const { view } = await searchParams;
+  const section =
+    view === "templates" || view === "draft" || view === "all" ? view : "";
   return (
-    <Workspace active="/dashboard" member={member}>
-      <Dashboard
-        key={view}
-        initialView={view}
-        name={member.name}
-        credits={member.credits}
-        presentations={presentations}
-      />
+    <Workspace
+      active={section ? "/dashboard?view=" + section : "/dashboard"}
+      member={member}
+    >
+      {section === "templates" ? (
+        <>
+          <h1>Templates</h1>
+          <p style={{ margin: "8px 0 28px" }}>
+            Preview the designs available when setting up a presentation.
+          </p>
+          <TemplateGallery />
+        </>
+      ) : (
+        <Dashboard
+          key={section}
+          overview={!section}
+          initialView={section === "draft" ? "draft" : "all"}
+          name={member.name}
+          credits={member.credits}
+          presentations={await listPresentations()}
+        />
+      )}
     </Workspace>
   );
 }

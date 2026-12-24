@@ -1,9 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Copy, Check } from "lucide-react";
 import d from "./library.module.css";
 export function Command({ command }: { command: string }) {
   const [state, setState] = useState("Copy");
+  useEffect(() => {
+    if (state === "Copy") return;
+    const timer = setTimeout(() => setState("Copy"), 3500);
+    return () => clearTimeout(timer);
+  }, [state]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(command);

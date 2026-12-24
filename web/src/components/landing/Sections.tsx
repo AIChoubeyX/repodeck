@@ -196,8 +196,8 @@ export function Pricing({ standalone = false }: { standalone?: boolean }) {
         </article>
       </div>
       <p className="rd-footnote">
-        Editing and export are in development. Premium pricing, features and
-        access duration may change.
+        Edit saved drafts and download PDF or PowerPoint files. Premium pricing,
+        features and access duration may change.
       </p>
     </section>
   );
@@ -214,7 +214,7 @@ export function FAQ() {
         {[
           [
             "What can I use today?",
-            "Connect your repository, review local findings and generate a saved slide deck. Editing and export are coming later.",
+            "Connect your repository, review local findings and generate a saved slide deck. Edit the slides, then download a PDF or editable PowerPoint file.",
           ],
           [
             "Does the website upload my repository?",

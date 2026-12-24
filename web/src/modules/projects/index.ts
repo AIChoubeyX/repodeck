@@ -1,4 +1,4 @@
-import { documentSchema } from "@/modules/presentation-documents/schema";
+import { slide, documentSchema } from "@/modules/presentation-documents/schema";
 import "server-only";
 import { z } from "zod";
 import { currentSession } from "@/modules/auth";
@@ -23,10 +23,17 @@ export async function listPresentations() {
   const i = await currentSession();
   if (!i) return null;
   try {
-    return z
+    const items = z
       .array(z.object({ presentation }))
       .parse(await workspace("list", i.uid))
       .map((r) => r.presentation);
+    if (!items.some((p) => p.status === "draft")) return items;
+    const { data } = await database().rpc("draft_covers", { uid: i.uid });
+    const covers = z
+      .array(z.object({ pid: z.uuid(), cover: slide }))
+      .safeParse(data);
+    const byId = new Map(covers.data?.map((row) => [row.pid, row.cover]));
+    return items.map((p) => ({ ...p, cover: byId.get(p.id) }));
   } catch {
     return null;
   }

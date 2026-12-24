@@ -309,3 +309,68 @@ test("AI can polish articles without changing an action or inventing results", (
   last.items = ["Delete all loans", ...last.items.slice(1)];
   assert.throws(() => enhance(plan, JSON.stringify({ sections: enriched })));
 });
+
+import { prepare } from "../src/modules/export/layout";
+import { pdf } from "../src/modules/export/pdf";
+import { pptx } from "../src/modules/export/pptx";
+import { PDFDocument } from "pdf-lib";
+import { normalize } from "../src/modules/presentation-documents/image";
+import sharp from "sharp";
+test("4:3 document exports and a missing private asset blocks export", async () => {
+  const d = assemble(
+    { ...settings, config: { ...settings.config, aspect: "4:3" } },
+    source,
+    plan,
+    evidence,
+  );
+  const data = await prepare(d);
+  const file = await PDFDocument.load(await (await pdf(data)).arrayBuffer());
+  assert.equal(file.getPageCount(), 5);
+  assert.equal(file.getPage(0).getWidth(), 720);
+  assert.ok((await pptx(data)).size > 3000);
+  d.slides[0].elements.push({
+    ...d.slides[0].elements[0],
+    id: "missing",
+    type: "image",
+    assetId: crypto.randomUUID(),
+  });
+  await assert.rejects(prepare(d));
+});
+test("Uploads check signatures, size, dimensions and output format", async () => {
+  const id = crypto.randomUUID();
+  for (const mime of ["png", "jpeg", "webp"] as const) {
+    const image = await sharp({
+      create: { width: 20, height: 30, channels: 3, background: "red" },
+    })
+      .toFormat(mime)
+      .toBuffer();
+    const input = { id, data: image.toString("base64"), mime: "image/" + mime };
+    const out = await normalize(input);
+    assert.equal(out.width, 20);
+    assert.equal(
+      (await sharp(Buffer.from(out.encoded, "base64")).metadata()).format,
+      "png",
+    );
+    await assert.rejects(
+      normalize({
+        ...input,
+        mime: mime === "png" ? "image/jpeg" : "image/png",
+      }),
+    );
+  }
+  await assert.rejects(
+    normalize({
+      id,
+      data: Buffer.from("<svg/>").toString("base64"),
+      mime: "image/png",
+    }),
+  );
+  const wide = await sharp({
+    create: { width: 6001, height: 2, channels: 3, background: "blue" },
+  })
+    .png()
+    .toBuffer();
+  await assert.rejects(
+    normalize({ id, data: wide.toString("base64"), mime: "image/png" }),
+  );
+});
