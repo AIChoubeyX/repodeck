@@ -25,12 +25,9 @@ export default async function LoginPage({
       </header>
       <main>
         <section className="rd-login-box">
-          <div className="rd-label">Developer preview</div>
+          <div className="rd-label">Workspace access</div>
           <h1>Welcome to RepoDeck</h1>
-          <p>
-            Sign in or create an account to connect your terminal and configure
-            your presentation.
-          </p>
+          <p>Sign in to connect a repository or pick up where you left off.</p>
           <GoogleButton destination={destination} />
           <small>
             <ShieldCheck size={17} aria-hidden />

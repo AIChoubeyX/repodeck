@@ -1,0 +1,454 @@
+.root {
+  --u: min(1vw, 19.2px);
+  --line: 1px solid #0002;
+  --grid:
+    linear-gradient(#0002 1px, transparent 1px),
+    linear-gradient(90deg, #0002 1px, transparent 1px);
+  color: #090909;
+  font-size: clamp(15px, 1.45vw, 26px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  font-weight: 450;
+}
+.root h2,
+.root h3 {
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  margin: 0;
+}
+.root h2 {
+  text-align: center;
+  font-size: clamp(34px, 3.85vw, 74px);
+}
+.root h3 {
+  font-size: clamp(28px, 2.81vw, 54px);
+  text-align: left;
+  line-height: 1.08;
+}
+.root p {
+  margin: 0.65em 0;
+}
+.comparison {
+  padding: 10.5vw 0 5vw;
+}
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-auto-rows: 12.5vw;
+  background-image: var(--grid);
+  background-size: 12.5vw 12.5vw;
+  margin-top: 4vw;
+}
+.workflow h3 {
+  grid-column: 7/9;
+  grid-row: 2;
+  align-self: center;
+  padding: 1em;
+}
+.workflow > div {
+  background: white;
+  border-radius: 1vw;
+  margin: 2px;
+  padding: 1.15vw;
+  display: flex;
+  flex-direction: column;
+  font-size: 1.42vw;
+  justify-content: space-between;
+  grid-column: calc(var(--i) + 1);
+  grid-row: 1;
+}
+.workflow > div:nth-child(odd) {
+  grid-row: 2;
+}
+
+.workflow svg {
+  width: 3vw;
+  height: 3vw;
+  padding: 0.65vw;
+  background: var(--ink);
+  border-radius: 26%;
+}
+.workflow + .workflow {
+  margin: 0;
+}
+.workflow + .workflow h3 {
+  grid-column: 1/4;
+}
+.workflow + .workflow > div {
+  grid-column: calc(var(--i) + 3);
+}
+.banner {
+  margin: 5vw 2.08vw 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1vw;
+}
+.banner {
+  border-radius: 3vw;
+  background: #c4f044;
+  padding: 4vw;
+  align-items: center;
+}
+.banner > div {
+  font-size: clamp(15px, 1.1vw, 21px);
+}
+.start {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  width: fit-content;
+  border-radius: 40px;
+  padding: 0.9em 1.35em;
+  background: black;
+  color: white;
+  font-size: clamp(13px, 1vw, 19px);
+  margin-top: 1.5em;
+  transition: transform 0.25s;
+}
+.start:hover,
+.start:focus-visible {
+  transform: translateY(-4px);
+}
+.examples small {
+  text-transform: uppercase;
+  border: 1px solid;
+  border-radius: 50px;
+  display: block;
+  width: fit-content;
+  padding: 0.4em 0.65em;
+  font: 500 clamp(10px, 0.8vw, 16px)/1 sans-serif;
+  letter-spacing: 0;
+  margin-bottom: 1em;
+}
+.examples {
+  padding: 5vw 0;
+  overflow: hidden;
+}
+.track {
+  display: grid;
+  justify-items: center;
+  border-block: var(--line);
+  padding: 1vw 0 5vw;
+  margin-top: 3.5vw;
+  touch-action: pan-y;
+}
+.track article {
+  position: relative;
+  grid-area: 1/1;
+  width: max(32vw, 360px);
+  min-height: max(24vw, 320px);
+  background: white;
+  border-radius: 1vw;
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  grid-template-rows: 1fr auto;
+  padding: 1vw;
+  gap: 1.3vw;
+  font-size: clamp(15px, 1.1vw, 22px);
+  transition:
+    translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.35s;
+}
+.track article:before {
+  content: "";
+  position: absolute;
+  inset: -1vw -1vw -5vw;
+  border-inline: var(--line);
+  background: radial-gradient(circle, #111 3px, transparent 4px) top left/8px
+    8px no-repeat;
+  pointer-events: none;
+}
+.track article[aria-hidden="true"] {
+  background: transparent;
+}
+.track article[aria-hidden="true"] > div {
+  opacity: 0.18;
+}
+.track article > div:first-child {
+  aspect-ratio: 1;
+  background: var(--ink);
+  border-radius: 0.7em;
+  display: grid;
+  place-items: center;
+}
+.track svg {
+  width: 55%;
+  height: 55%;
+  stroke-width: 1.2;
+}
+.track h3 {
+  font-size: 1.3em;
+  margin-top: 1em;
+}
+.track code {
+  font-size: 0.8em;
+}
+.track footer {
+  grid-column: 1/-1;
+  border-top: 1px solid;
+  padding: 0.6em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: italic 1.25em cursive;
+}
+.examples small {
+  margin: 0;
+  border: none;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  position: relative;
+  transform: translateY(-50%);
+  font-size: 14px;
+}
+.controls > * {
+  border: 1px solid;
+  border-radius: 50%;
+  height: 58px;
+  width: 50px;
+  display: grid;
+  place-items: center;
+  background: #efefef;
+}
+.controls span {
+  border-color: #0002;
+}
+.controls button {
+  cursor: pointer;
+}
+.controls button:hover,
+.controls button:focus-visible {
+  background: #c4f044;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(50px) scale(0.88);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .workflow > div {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 39%;
+    }
+  }
+}
+@media (max-width: 700px) {
+  .root {
+    font-size: 16px;
+  }
+  .comparison,
+  .examples {
+    padding: 65px 0;
+  }
+  .workflow {
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: auto;
+    background-size: 50vw 45vw;
+    margin-top: 45px;
+  }
+  .workflow h3,
+  .workflow > div {
+    grid-area: auto !important;
+  }
+  .workflow h3 {
+    grid-column: 1/-1 !important;
+    text-align: center;
+  }
+  .workflow > div {
+    height: 45vw;
+    padding: 16px;
+    font-size: 18px;
+    border-radius: 14px;
+  }
+  .workflow svg {
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+  }
+  .banner {
+    grid-template-columns: 1fr;
+    margin: 45px 5%;
+    gap: 12px;
+  }
+  .banner {
+    padding: 24px;
+    border-radius: 20px;
+  }
+  .track {
+    margin-top: 42px;
+    padding: 12px 0 60px;
+  }
+  .track article {
+    width: 88vw;
+    min-height: 400px;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 16px;
+    grid-template-columns: 24% 1fr;
+  }
+  .track article:before {
+    inset: -12px -6px -60px;
+  }
+  .track h3 {
+    margin-top: 0.5em;
+  }
+  .track footer {
+    font-size: 16px;
+    padding: 8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root * {
+    transition: none !important;
+  }
+}
+
+.converge {
+  display: grid;
+  grid-template-columns: 1fr 25vw 1fr;
+  align-items: end;
+  background-image: var(--grid);
+  background-size: 12.5vw 12.5vw;
+  view-timeline-name: --merge;
+  padding-block: 5vw 3vw;
+}
+.converge h3:first-child {
+  text-align: right;
+  justify-self: start;
+}
+.converge h3 {
+  justify-self: end;
+  width: 25vw;
+  padding-inline: 1.5vw;
+  font-size: 2.7vw;
+  translate: 0 50%;
+}
+.orbit {
+  border: 1.5px dashed;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.orbit > svg {
+  width: 60%;
+  height: 60%;
+  color: #c4f044;
+  stroke-width: 3;
+}
+.orbit strong,
+.orbit span {
+  position: absolute;
+  border-radius: 4em;
+}
+.orbit strong {
+  background: black;
+  color: white;
+  font-weight: 500;
+  padding: 0.7em 1.2em;
+  z-index: 1;
+  font-size: 1.35vw;
+}
+.orbit span {
+  font-size: 1vw;
+  background: #fff;
+  padding: 0.5em 0.9em;
+  --angle: calc(var(--i) * 60deg + 30deg);
+  transform: rotate(var(--angle)) translateX(10vw)
+    rotate(calc(-1 * var(--angle)));
+}
+.output {
+  grid-column: 2;
+  display: grid;
+  justify-items: center;
+  margin-top: 3.5vw;
+  gap: 4.5vw;
+  position: relative;
+}
+.output svg {
+  width: 5vw;
+  height: 5vw;
+  padding: 1vw;
+  background: #c4f044;
+  border-radius: 1vw;
+  stroke-width: 2.7;
+}
+.output:before {
+  content: "";
+  height: 4vw;
+  top: 5vw;
+  position: absolute;
+  border-right: 1px solid;
+}
+.output span {
+  background: white;
+  border-radius: 1vw;
+  padding: 1.4vw 4vw;
+  font-size: 2vw;
+  font-weight: 550;
+}
+@keyframes merge {
+  0% {
+    transform: rotate(calc(var(--angle) - 45deg)) translateX(26vw)
+      rotate(calc(45deg - var(--angle)));
+    opacity: 0;
+  }
+  30%,
+  55% {
+    transform: rotate(var(--angle)) translateX(10vw)
+      rotate(calc(-1 * var(--angle)));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .orbit span {
+      animation: merge linear both;
+      animation-timeline: --merge;
+      animation-range: entry 0% cover 58%;
+    }
+    .output {
+      animation: rise linear both;
+      animation-timeline: --merge;
+      animation-range: cover 35% cover 58%;
+    }
+  }
+}
+@media (max-width: 700px) {
+  .converge {
+    grid-template-columns: 1fr 40vw 1fr;
+    background-size: 25vw 25vw;
+    padding-block: 14vw;
+  }
+  .converge h3 {
+    font-size: 4vw;
+    width: 30vw;
+  }
+  .orbit span {
+    font-size: 2vw;
+  }
+  .orbit strong,
+  .output span {
+    font-size: 3vw;
+  }
+  .output svg {
+    width: 9vw;
+    height: 9vw;
+  }
+  .output:before {
+    top: 9vw;
+  }
+}

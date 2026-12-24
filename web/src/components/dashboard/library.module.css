@@ -95,7 +95,7 @@
   content: "";
   width: 40px;
   height: 1px;
-  background: #75609f;
+  background: var(--line);
 }
 .branch:before {
   order: 1;
@@ -489,4 +489,43 @@
     border-radius: 6px;
     background: var(--studio-tint);
   }
+}
+
+.grid .row,
+.resume {
+  border: 1px solid var(--line);
+  border-radius: calc(var(--studio-radius) + 8px);
+  background: var(--panel);
+  padding: 12px;
+  transition:
+    box-shadow var(--studio-speed),
+    transform var(--studio-speed) var(--studio-ease);
+}
+.grid .row:hover,
+.resume:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--studio-shadow);
+}
+.resume > span:last-child {
+  background: var(--lime);
+  color: #111;
+  padding: 6px 12px;
+  width: fit-content;
+  border-radius: var(--studio-pill);
+}
+.toolbar :is(label, select) {
+  border-radius: var(--studio-pill);
+}
+.branch svg:first-child,
+.branch svg:last-child {
+  background: var(--sky);
+  color: #111;
+}
+.branch svg:last-child {
+  background: var(--lime);
+}
+.empty,
+.dialog,
+.guide aside {
+  border-radius: var(--studio-radius);
 }

@@ -25,7 +25,9 @@ for (const width of [1440, 820, 390]) {
       ).toBeVisible();
     }
     await page.goto("/pricing");
-    await expect(page.getByText(/49/).first()).toBeVisible();
+    await expect(
+      page.locator("#pricing").getByText(/49/).first(),
+    ).toBeVisible();
     if (process.env.REPODECK_SCREENSHOTS === "1")
       await page.screenshot({
         path: "../.repodeck-local/phase5/pricing-" + width + ".png",
@@ -103,4 +105,48 @@ test("unauthenticated writes and malformed device requests stop before storage",
     { action: "transfer", payload: "x".repeat(50000) },
   ])
     expect((await request.post("/api/v1/cli", { data })).status()).toBe(400);
+});
+
+test("landing remains navigable with reduced motion and leads to protected creation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  for (const id of ["why", "examples", "how-it-works", "pricing"]) {
+    const link = page.locator('a[href$="#' + id + '"]:visible').first();
+    await expect(link).toBeVisible();
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#" + id)).toBeInViewport();
+  }
+  await expect(page.locator("#pricing")).toContainText(/49/);
+  await expect(
+    page.getByText("repodeck init", { exact: false }).first(),
+  ).toBeAttached();
+  const plan = page.getByRole("switch", { name: /planned premium/ });
+  await plan.click();
+  await expect(
+    page.getByRole("button", { name: "Purchases unavailable" }),
+  ).toBeDisabled();
+  await expect(page.locator("#pricing")).toContainText("10 additional");
+  await plan.click();
+  const question = page.getByRole("button", { name: "What is RepoDeck?" });
+  const before = await question.getAttribute("aria-expanded");
+  await question.scrollIntoViewIfNeeded();
+  await question.click();
+  await expect(question).toHaveAttribute(
+    "aria-expanded",
+    before === "true" ? "false" : "true",
+  );
+  await question.press("Enter");
+  await expect(question).toHaveAttribute("aria-expanded", before!);
+  await page
+    .getByRole("link", { name: /get started/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL((url) => url.pathname === "/login");
+  expect(errors).toEqual([]);
 });

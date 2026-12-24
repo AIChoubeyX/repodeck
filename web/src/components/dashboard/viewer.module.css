@@ -275,7 +275,7 @@
 .selection {
   pointer-events: none;
   position: absolute;
-  outline: 2px solid #805cff;
+  outline: 2px solid #2671d0;
   box-shadow: 0 0 0 3px #fffa;
 }
 .selection span {
@@ -285,7 +285,7 @@
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  background: #7052ff;
+  background: #2671d0;
   border: 2px solid white;
   bottom: -7px;
   right: -7px;
@@ -467,5 +467,56 @@
   .pager {
     gap: 1px;
     padding: 4px;
+  }
+}
+
+.toolbar {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex: none;
+}
+.toolbar button {
+  flex: none;
+}
+.viewer .export summary,
+.viewer .present {
+  border-radius: var(--studio-pill);
+  padding-inline: 15px;
+}
+.viewer .export summary {
+  background: var(--studio-action);
+  color: var(--studio-action-text);
+}
+.viewer .export summary:hover,
+.viewer .railTitle button,
+.viewer .tag {
+  background: var(--lime);
+  color: #111;
+}
+.viewer .tag {
+  border-radius: var(--studio-pill);
+}
+.viewer .railTitle button {
+  border-radius: 50%;
+}
+.viewer [data-thumb][aria-current] {
+  background: var(--studio-tint);
+}
+.railTitle,
+.inspector h2 {
+  letter-spacing: -0.035em;
+  font-size: 15px;
+}
+.rail,
+.inspector,
+.menu[open],
+.export[open] > div,
+.drawer {
+  animation: appear var(--studio-speed) var(--studio-ease);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 4px;
   }
 }

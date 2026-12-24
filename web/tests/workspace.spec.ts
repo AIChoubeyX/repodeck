@@ -172,13 +172,13 @@ test("workspace preferences, sidebar and template previews", async ({
   await page.addScriptTag({ content: js });
   await page.getByTitle("Collapse sidebar").click();
   await page.getByTitle("Expand sidebar").click();
-  await page.getByTitle("Light theme").click();
-  await expect(page.locator('[data-theme="light"]')).toBeVisible();
+  await page.getByTitle("Dark theme").click();
+  await expect(page.locator('[data-theme="dark"]')).toBeVisible();
   await page.getByTitle("List view").click();
   await page.getByTitle("Grid view").click();
   await page.goto("http://workspace.test/dashboard?view=templates");
   await page.addScriptTag({ content: js });
-  await expect(page.locator('[data-theme="light"]')).toBeVisible();
+  await expect(page.locator('[data-theme="dark"]')).toBeVisible();
   await page.getByRole("button", { name: "Preview Developer Minimal" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

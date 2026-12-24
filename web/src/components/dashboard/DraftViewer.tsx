@@ -10,6 +10,9 @@ import type { Edit } from "@/modules/presentation-documents/edit";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
   Undo2,
   Redo2,
   PanelLeft,
@@ -456,6 +459,31 @@ export function DraftViewer({
             </button>
           );
         })}
+
+        <i />
+        {(
+          [
+            ["left", AlignLeft],
+            ["center", AlignCenter],
+            ["right", AlignRight],
+          ] as const
+        ).map(([align, Icon]) => (
+          <button
+            key={align}
+            title={"Align " + align}
+            disabled={selected?.type !== "text"}
+            aria-pressed={
+              selected?.type === "text" &&
+              (selected.style.align ?? "left") === align
+            }
+            onClick={() => {
+              if (selected?.type === "text")
+                update({ ...selected, style: { ...selected.style, align } });
+            }}
+          >
+            <Icon size={16} />
+          </button>
+        ))}
         <button
           title="Delete selection (Delete)"
           disabled={!selected}

@@ -1,19 +1,37 @@
 "use client";
 import Link from "next/link";
 import { Menu, X, ArrowUpRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Brand from "../shared/Brand";
 
 const links = [
-  ["Features", "/#features"],
+  ["Why RepoDeck", "/#why"],
+  ["Examples", "/#examples"],
   ["How it works", "/#how-it-works"],
-  ["Pricing", "/pricing"],
+  ["Pricing", "/#pricing"],
 ] as const;
 export function Navigation() {
   const [open, setOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = header.current!;
+    const dark = document.querySelector("[data-dark-intro]");
+    const update = () => {
+      el.classList.toggle("rd-compact", window.scrollY > 90);
+      const rect = dark?.getBoundingClientRect();
+      el.classList.toggle(
+        "rd-invert",
+        Boolean(rect && rect.top < 40 && rect.bottom > 40),
+      );
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const toggle = useRef<HTMLButtonElement>(null);
   return (
     <header
+      ref={header}
       className="rd-header"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
@@ -35,11 +53,11 @@ export function Navigation() {
           ))}
         </nav>
         <div className="rd-top-actions">
-          <Link href="/login" className="rd-signin">
-            Sign in
-          </Link>
-          <Link href="/login" className="rd-btn rd-top-cta">
-            Get started <ArrowUpRight aria-hidden size={16} />
+          <Link href="/dashboard" className="rd-btn rd-top-cta">
+            <i>
+              <ArrowUpRight aria-hidden size={16} strokeWidth={2.5} />
+            </i>
+            <span>Get started for free</span>
           </Link>
           <button
             type="button"

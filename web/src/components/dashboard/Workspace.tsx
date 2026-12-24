@@ -45,9 +45,9 @@ const nav = [
 
 function getTheme() {
   try {
-    return localStorage.getItem("studio-theme") === "light";
+    return localStorage.getItem("studio-theme") !== "dark";
   } catch {
-    return false;
+    return true;
   }
 }
 function subscribe(onChange: () => void) {
@@ -65,7 +65,7 @@ export function Workspace({
   member: Member;
   children: ReactNode;
 }) {
-  const stored = useSyncExternalStore(subscribe, getTheme, () => false);
+  const stored = useSyncExternalStore(subscribe, getTheme, () => true);
   const [override, setOverride] = useState<boolean>();
   const light = override ?? stored;
   const [collapsed, collapse] = useState(false);

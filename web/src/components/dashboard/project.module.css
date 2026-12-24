@@ -16,8 +16,8 @@
 }
 .project h1,
 .confirm h1 {
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 650;
+  font-size: clamp(26px, 3.5vw, 44px);
+  font-weight: 520;
   letter-spacing: -0.045em;
   line-height: 1.2;
   margin: 9px 0 26px;
@@ -294,7 +294,7 @@ p.error {
   line-height: 1.6;
 }
 .choice input {
-  accent-color: #956eef;
+  accent-color: var(--violet);
   width: 18px;
   min-height: 18px;
   flex: none;
@@ -519,7 +519,7 @@ p.error {
 }
 .concept strong {
   top: 34%;
-  font-weight: 650;
+  font-weight: 520;
   font-family: sans-serif;
   font-size: 11cqw;
   line-height: 0.93;
@@ -635,4 +635,52 @@ p.error {
   .tiles {
     grid-template-columns: 100%;
   }
+}
+
+.project .panel > h2 svg {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 10px;
+  background: var(--sky);
+  color: #111;
+}
+.project form.panel > h2 svg {
+  background: var(--lime);
+}
+.project .overview section:nth-child(2) h2 svg {
+  background: var(--sand);
+}
+.project .panel h2 {
+  font-size: 21px;
+  font-weight: 540;
+}
+.project .primary,
+.project .save {
+  border-radius: var(--studio-pill);
+  padding: 12px 18px;
+}
+.project .primary {
+  background: var(--studio-action);
+  color: var(--studio-action-text);
+}
+.project .primary:hover {
+  background: var(--lime);
+  color: #111;
+}
+.tile {
+  transition: transform var(--studio-speed) var(--studio-ease);
+}
+.tile:hover {
+  transform: translateY(-2px);
+}
+.tile:has(input:checked) {
+  outline: 2px solid var(--studio-violet);
+  outline-offset: 5px;
+  border-radius: 6px;
+}
+.caption small {
+  background: var(--studio-tint);
+  padding: 3px 8px;
+  border-radius: var(--studio-pill);
 }
