@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defaults, Problem, prepare, unsafe } from "./ai/context";
 import { basic } from "./ai/intelligence";
 import { sensitive } from "./filter";
+import { investigate } from "./investigation";
 import { publicPath, select } from "./selection";
 import { intelligence, operations, suspect } from "./semantic";
 
@@ -16,7 +17,7 @@ const safe = (s: string) =>
 	!unsafe(s, "") &&
 	!/(?:gsk_|gh[pousr]_|AIza|\bsk-|AKIA|[A-Za-z0-9_]{36,})/i.test(s);
 export function preview(path: string, audit?: string) {
-	const { report, rows, links, eligible } = select(path, {}, !!audit);
+	const { report, rows, links, map, eligible } = select(path, {}, !!audit);
 	if (!report.selectedFiles.length)
 		throw new Problem(
 			"Presentation ineligible. No safe implementation files. Select an application folder with source code.",
@@ -241,15 +242,19 @@ export function preview(path: string, audit?: string) {
 	const tags = (items: string[]) =>
 		items.filter((s) => safe(s) && /^[\w.+#/ -]{1,48}$/.test(s)).slice(0, 48);
 	const total = report.statistics.totalFilesDiscovered;
+	const investigation = investigate(map, rows, total);
 	const result = {
 		name,
-		fingerprint: plan.fingerprint,
+		fingerprint: createHash("sha256")
+			.update(plan.fingerprint + investigation.digest)
+			.digest("hex"),
 		languages: tags(report.languages),
 		frameworks: tags(report.frameworks),
 		coverage: { selected: report.statistics.includedFiles, total },
 		findings,
 		metrics: {
 			version: 2,
+			investigation,
 			eligible,
 			selected: report.statistics.includedFiles,
 			analyzed: meta.filesAnalyzed,
@@ -261,6 +266,11 @@ export function preview(path: string, audit?: string) {
 			imports,
 		},
 	};
+	while (
+		investigation.facts.length &&
+		Buffer.byteLength(JSON.stringify(result)) > 46000
+	)
+		investigation.facts.pop();
 	if (audit) {
 		const files = Array.from(rows.values(), (r) =>
 			publicPath(r.path)
@@ -334,9 +344,22 @@ type IO = {
 };
 export async function connect(base: string, path: string, io: IO) {
 	origin(base);
+	console.log("Mapping repository and investigating core modules locally…");
 	const payload = preview(path);
+	console.log(
+		"Verifying project purpose and architecture",
+		payload.metrics.investigation.coverage,
+	);
 	const review = intelligence(payload);
 	console.log("Presentation eligibility", review.eligibility);
+	if (review.eligibility.status !== "eligible")
+		throw new Problem(
+			review.eligibility.reason + " " + review.eligibility.action,
+		);
+	if (review.knowledge?.status !== "complete")
+		throw new Problem(
+			"Incomplete analysis. Select a focused application with a verifiable workflow.",
+		);
 	console.log(
 		"Selected",
 		payload.coverage.selected,
@@ -433,7 +456,7 @@ export async function init(path: string, server: string) {
 				try {
 					return (
 						(await rl.question(
-							"Verify the account and evidence paths. Type SEND to transfer, or Enter to cancel. ",
+							"Review the account, documentation excerpts, operations, identifiers and paths above. No raw code files. Type SEND to transfer, or Enter to cancel. ",
 							{ signal: controller.signal },
 						)) === "SEND"
 					);

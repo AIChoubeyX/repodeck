@@ -1,3 +1,4 @@
+import { packet } from "../../../../cli/src/knowledge";
 import { z } from "zod";
 export const purposes = [
   "Technical project overview",
@@ -61,6 +62,7 @@ const fields = {
   metrics: z
     .strictObject({
       version: z.literal(2),
+      investigation: packet.optional(),
       eligible: z.int().nonnegative(),
       selected: z.int().positive(),
       analyzed: z.int().positive(),

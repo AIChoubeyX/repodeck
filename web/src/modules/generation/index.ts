@@ -18,7 +18,7 @@ export function aiAvailable() {
     !!process.env.GROQ_API_KEY?.trim()
   );
 }
-const write: Writer = async (body, count) => {
+const write: Writer = async (body, count, options) => {
   if (!aiAvailable() || Date.now() < cooldown || !minute() || !day())
     throw new GenerationError(
       "AI is disabled or at its quota. Retry later or choose deterministic generation.",
@@ -32,19 +32,22 @@ const write: Writer = async (body, count) => {
         provider: "groq",
         model: count > 8 ? large : small,
         timeoutMs: 20000,
+        signal: options?.signal,
       },
       body,
-      maxOutput,
+      options?.max ?? maxOutput,
     );
     if (r.finishReason !== "stop") throw Error();
     return r.text;
   } catch (e) {
     if (e instanceof Failure && e.delay !== undefined)
       cooldown = Date.now() + Math.max(e.delay, 60000);
+    if (e instanceof Failure && e.category === "quota")
+      throw new GenerationError("Free provider quota exhausted. Retry later.");
     throw e;
   }
 };
-export async function run(uid: string, raw: unknown) {
+export async function run(uid: string, raw: unknown, signal?: AbortSignal) {
   const r = input.safeParse(raw);
   if (!r.success)
     throw new GenerationError(
@@ -74,6 +77,8 @@ export async function run(uid: string, raw: unknown) {
         return data;
       },
       write,
+      uid,
+      signal,
     );
   } finally {
     active--;

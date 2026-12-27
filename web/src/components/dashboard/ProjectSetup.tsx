@@ -495,7 +495,7 @@ export function ProjectSetup({
                 </label>
                 <p>
                   {mode === "ai"
-                    ? "Groq will receive approved repository metadata and settings to plan slides. Only continue if you have permission to share them."
+                    ? "Groq will receive approved paths, documentation excerpts, identifiers, line findings and project context to investigate and plan slides. Only continue if you have permission to share them."
                     : "Build slides from verified findings and templates without sending data to an AI provider."}
                 </p>
                 <label className={s.choice}>
@@ -529,7 +529,7 @@ export function ProjectSetup({
                   }
                 >
                   {status === "generating"
-                    ? "Generating…"
+                    ? "Verifying evidence, planning and creating slides…"
                     : "Generate presentation"}
                 </button>
               </>

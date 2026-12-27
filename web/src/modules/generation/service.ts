@@ -1,3 +1,5 @@
+import { investigate } from "./investigate";
+import { intelligence } from "./plan";
 import { assess } from "./quality";
 import { z } from "zod";
 import { project, config } from "@/modules/projects/schema";
@@ -24,6 +26,7 @@ export type Operation = (
 export type Writer = (
   body: ReturnType<typeof prompt>["body"],
   count: number,
+  options?: { max: number; signal: AbortSignal; estimate: number },
 ) => Promise<string>;
 export function assemble(
   a: RequestData,
@@ -59,6 +62,8 @@ export async function generate(
   a: RequestData,
   operation: Operation,
   write: Writer,
+  owner?: string,
+  signal?: AbortSignal,
 ) {
   const reservation = z
     .object({
@@ -81,12 +86,44 @@ export async function generate(
     );
   try {
     const source = project.parse(reservation.data.project);
-    const { plan, evidence } = story(source, a.config);
+    const review = intelligence(source);
+    let { plan, evidence } = story(source, a.config, review);
     let slides = plan;
     if (a.mode === "ai") {
-      const { body } = prompt(plan, a.config.purpose);
       try {
-        slides = enhance(plan, await write(body, a.config.count));
+        const packet = source.metrics?.investigation;
+        if (packet && review.knowledge) {
+          const k = await investigate(
+            review.knowledge,
+            packet,
+            write,
+            owner,
+            signal,
+          );
+          ({ plan, evidence } = story(source, a.config, {
+            ...review,
+            knowledge: k,
+          }));
+          slides = plan;
+          const lead = slides[0],
+            focus = [
+              k.capabilities[0],
+              ...k.relationships.slice(0, 1),
+              ...k.focus,
+            ];
+          lead.notes =
+            "Demonstrate: " +
+            focus
+              .map((f) => f.text)
+              .join(". ")
+              .slice(0, 650);
+          lead.evidenceIds = [
+            ...new Set([...lead.evidenceIds, ...focus.flatMap((f) => f.refs)]),
+          ];
+        } else {
+          const { body } = prompt(plan, a.config.purpose);
+          slides = enhance(plan, await write(body, a.config.count));
+        }
       } catch (e) {
         if (e instanceof GenerationError) throw e;
         throw new GenerationError(
@@ -94,6 +131,7 @@ export async function generate(
         );
       }
     }
+    signal?.throwIfAborted();
     const document = assemble(a, source, slides, evidence);
     assess(plan, slides, document);
     const result = await operation("finish", {

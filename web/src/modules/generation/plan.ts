@@ -1,10 +1,10 @@
+import type { Knowledge } from "../../../../cli/src/knowledge";
 import type { Project, Config } from "@/modules/projects/schema";
 import type { PlanSlide } from "@/modules/presentation-documents/schema";
 import { intelligence, suspect } from "../../../../cli/src/semantic";
 export { intelligence };
 export class GenerationError extends Error {}
-export function story(p: Project, c: Config) {
-  const r = intelligence(p);
+export function story(p: Project, c: Config, r = intelligence(p)) {
   if (r.eligibility.status !== "eligible")
     throw new GenerationError(
       r.eligibility.reason + " " + r.eligibility.action,
@@ -18,6 +18,18 @@ export function story(p: Project, c: Config) {
     throw new GenerationError(
       "Remove sensitive or unsupported wording from your settings.",
     );
+  const k = r.knowledge;
+  if (
+    !k ||
+    k.status !== "complete" ||
+    !k.capabilities.length ||
+    !k.workflow.length
+  )
+    throw new GenerationError(
+      "Incomplete analysis. A project purpose and coherent workflow could not be confirmed. Reconnect a focused application directory.",
+    );
+  if (k.modules.some((m) => m.type === "storage") && k.problem)
+    return linkedStory(k, c);
   const plan: PlanSlide[] = [];
   type Point = { text: string; id: string };
   const add = (
@@ -52,7 +64,7 @@ export function story(p: Project, c: Config) {
     sql = has("SQL");
   const noun =
     subject.split(" ").slice(1).join(" ").replace(/^a /, "") || "the model";
-  const subtitle = c.subtitle || r.purpose;
+  const subtitle = c.subtitle || k.purpose.text;
   add("title", c.title, [point(subtitle)], c.purpose, r.purposeEvidence);
   const doc = r.documentation.find(
     (d) => d.key === "purpose" && d.status === "implemented",
@@ -101,10 +113,18 @@ export function story(p: Project, c: Config) {
     "Scope inferred from the approved implementation. Owner context is self-reported.",
     [...r.purposeEvidence, ...r.methods.map((m) => m.id)],
   );
+  const roleLabel = (ops: typeof skills) =>
+    ops.some((o) => o.role === "API")
+      ? "Request handling"
+      : ops.some((o) => o.role === "SQL")
+        ? "Data access"
+        : ops.some((o) => o.role === "UI")
+          ? "User interface"
+          : "Application logic";
   const components = r.modules.slice(0, 4).map((path) => {
     const ops = skills.filter((f) => f.path === path);
     return point(
-      path.split("/").pop() +
+      roleLabel(ops) +
         " — " +
         ops
           .slice(0, 2)
@@ -117,7 +137,7 @@ export function story(p: Project, c: Config) {
   const label = (path: string) => {
     const ops = skills.filter((f) => f.path === path);
     return (
-      path.split("/").pop() +
+      roleLabel(ops) +
       " · " +
       (ops.some((o) => o.role === "API")
         ? "HTTP endpoints"
@@ -133,7 +153,17 @@ export function story(p: Project, c: Config) {
         .map((text, i) => {
           const id = "edge" + i;
           const path = text.split(" -> ")[0];
-          evidence.push({ id, path, line: 1, title: "Import summary " + text });
+          const edge = k.relationships.find(
+            (e) => e.from + " -> " + e.to === text,
+          );
+          const line =
+            k.evidence.find((e) => edge?.refs.includes(e.id))?.line ?? 1;
+          evidence.push({
+            id,
+            path,
+            line,
+            title: "Relationship " + text.split(" -> ").map(label).join(" -> "),
+          });
           return point(text.split(" -> ").map(label).join(" -> "), id);
         })
         .concat(
@@ -146,7 +176,7 @@ export function story(p: Project, c: Config) {
         )
     : components.length === 1 && skills.length > 2
       ? [
-          point("Module · " + r.modules[0]),
+          point("Responsibility · " + subject),
           ...skills
             .filter((m) => m.role !== "operation" && m.role !== "method")
             .slice(0, 2)
@@ -156,7 +186,7 @@ export function story(p: Project, c: Config) {
   add(
     "architecture",
     edges.length
-      ? "Architecture · local imports"
+      ? "How the modules depend on each other"
       : r.modules.length === 1
         ? "Inside the implementation"
         : "System components",
@@ -350,6 +380,154 @@ export function story(p: Project, c: Config) {
         ],
     "",
     skills.map((m) => m.id),
+  );
+  return { plan, evidence };
+}
+
+type Statement = Knowledge["purpose"];
+function linkedStory(k: Knowledge, c: Config) {
+  const plan: PlanSlide[] = [];
+  const add = (
+    type: PlanSlide["type"],
+    title: string,
+    claims: Statement[],
+    notes?: string,
+  ) => {
+    if (!claims.length)
+      throw new GenerationError(
+        "Incomplete analysis. No supporting evidence for " + title,
+      );
+    plan.push({
+      type,
+      title,
+      items: claims.map((x) => x.text),
+      notes: notes ?? claims.map((x) => x.text).join(". "),
+      evidenceIds: [...new Set(claims.flatMap((x) => x.refs))],
+    });
+  };
+  const evidence = k.evidence.map(({ id, path, line, title }) => ({
+    id,
+    path,
+    line,
+    title,
+  }));
+  const arrows = k.relationships
+    .filter((e) => e.confirmed)
+    .map((e) => {
+      const text = e.from + " -> " + e.to;
+      const f = k.evidence.find((a) => e.refs.includes(a.id))!;
+      const id = "edge" + e.refs[0];
+      evidence.push({
+        id,
+        path: f.path,
+        line: f.line,
+        title: "Relationship " + text,
+      });
+      return { text, refs: [id, ...e.refs] };
+    });
+  const proof = (text: string, source: Statement) => ({
+    text,
+    refs: source.refs,
+  });
+  const cap = k.capabilities,
+    tech = k.implementation;
+  const head = k.purpose;
+  const short = c.count === 5,
+    queued = k.modules.some((m) => m.type === "queue");
+  add("title", c.title, [proof(c.subtitle || head.text, head)], head.text);
+  add(
+    "overview",
+    c.purpose.startsWith("Research")
+      ? "Research objective"
+      : "The problem and the goal",
+    [
+      ...(c.description
+        ? [proof("Owner context — " + c.description, head)]
+        : []),
+      k.problem!,
+      proof("Goal · " + head.text, head),
+    ],
+  );
+  if (!short) add("feature", "What the application supports", cap.slice(0, 4));
+  add(
+    "architecture",
+    "How the components connect",
+    arrows.slice(0, 4),
+    k.relationships
+      .slice(0, 4)
+      .map((e) => e.from + ": " + e.text)
+      .join(". "),
+  );
+  add(
+    "workflow",
+    queued ? "From input to scheduled work" : "From request to stored records",
+    k.workflow.slice(0, 4),
+    [...k.workflow, ...tech.slice(0, 2)].map((x) => x.text).join(". "),
+  );
+  if (!short) {
+    add("highlight", "How the data fits together", k.entities);
+    add(
+      "workflow",
+      queued ? "Inside the scheduling logic" : "Inside the write operation",
+      [
+        ...tech,
+        ...k.integrations.filter(
+          (x) =>
+            !k.stack.includes(x) && !k.stack.some((s) => s.text === x.text),
+        ),
+      ].slice(0, 4),
+    );
+  }
+  if (c.count >= 10) {
+    add("stack", "Technology choices", k.stack.slice(0, 4));
+    add(
+      "highlight",
+      "Runtime dependencies",
+      k.modules
+        .filter(
+          (m) =>
+            m.type === "queue" || m.type === "recovery" || m.type === "storage",
+        )
+        .map((m) => proof(m.name + " · " + m.text, m)),
+    );
+  }
+  if (c.count >= 12) {
+    add(
+      "feature",
+      "Request handling",
+      k.modules
+        .filter((m) => ["api", "interface", "service"].includes(m.type))
+        .map((m) => proof(m.name + " · " + m.text, m)),
+    );
+    add(
+      "highlight",
+      "Processing boundaries",
+      k.relationships
+        .filter((e) => e.from !== k.modules[0]?.name)
+        .map((e) => proof(e.from + " · " + e.text, e))
+        .slice(0, 3),
+    );
+  }
+  if (plan.length !== c.count - 1)
+    throw new GenerationError(
+      "Incomplete analysis. Choose a shorter deck for the available evidence.",
+    );
+  add(
+    "conclusion",
+    "What to demonstrate and verify",
+    [
+      proof(
+        queued
+          ? "Trace one batch from its parent record to the queued jobs"
+          : "Trace a batch from its parent record to individual entries",
+        head,
+      ),
+      proof(
+        k.questions[0] ?? "Which outcomes still need runtime testing?",
+        head,
+      ),
+    ],
+    k.limitations.join(". "),
   );
   return { plan, evidence };
 }

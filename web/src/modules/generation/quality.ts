@@ -54,15 +54,16 @@ export function assess(plan: PlanSlide[], candidate: PlanSlide[], deck: Deck) {
         (s.type !== "architecture" ||
           !deck.evidence.some(
             (e) =>
-              e.title.startsWith("Import summary ") &&
-              e.title
-                .slice(15)
-                .split(" -> ")
-                .every((path, i) =>
-                  item
+              (e.title === "Relationship " + item ||
+                (e.title.startsWith("Import summary ") &&
+                  e.title
+                    .slice(15)
                     .split(" -> ")
-                    [i]?.startsWith(path.split("/").pop() + " · "),
-                ) &&
+                    .every((path, i) =>
+                      item
+                        .split(" -> ")
+                        [i]?.startsWith(path.split("/").pop() + " · "),
+                    ))) &&
               s.evidenceIds.includes(e.id),
           ))
       )

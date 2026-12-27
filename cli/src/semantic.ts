@@ -1,9 +1,21 @@
+import {
+	type Knowledge,
+	knowledgeSchema,
+	type Packet,
+	relationalKnowledge,
+} from "./knowledge";
+
 // Shared by the CLI, project review and server. Interpret only approved evidence.
 type Source = {
 	name: string;
 	findings: { title: string; path: string; line: number }[];
 	coverage: { selected: number; total: number };
-	metrics?: { imports: string[]; analyzed: number; warnings: string[] };
+	metrics?: {
+		investigation?: Packet;
+		imports: string[];
+		analyzed: number;
+		warnings: string[];
+	};
 };
 export const suspect =
 	/ignore|instruction|assistant|prompt|previous|system message|execute command|reveal|guarantee|secure\b|scalab|production.ready|uptime|million|billion|percent|accuracy of|password|secret|credential|api.?key|token|private.?key|gsk_|gh[pousr]_|AIza|\bsk-|AKIA|[A-Za-z0-9_]{36,}/i;
@@ -60,7 +72,7 @@ const aliases = new Map<string, [string, string]>([
 		["Initialize an Express HTTP application", "Express"],
 	],
 ]);
-export function intelligence(p: Source) {
+function interpret(p: Source) {
 	const evidence = p.findings
 		.map((f, i) => ({ ...f, id: `f${i}` }))
 		.filter((f) => !suspect.test(`${f.title} ${f.path}`));
@@ -309,5 +321,169 @@ export function intelligence(p: Source) {
 		future: documentation.filter((d) => d.key === "planned"),
 		coverage: p.coverage,
 		analyzed: p.metrics?.analyzed ?? p.coverage.selected,
+	};
+}
+
+export function intelligence(p: Source) {
+	const base = interpret(p),
+		packet = p.metrics?.investigation;
+	const linked =
+		packet && base.eligibility.status !== "ineligible"
+			? relationalKnowledge(p.name, packet)
+			: null;
+	if (linked) {
+		const features = linked.capabilities.map((c) => {
+			const ref = linked.evidence.find((e) => e.id === c.refs[0]);
+			if (!ref) throw Error("Missing capability evidence");
+			return {
+				text: c.text,
+				id: ref.id,
+				path: ref.path,
+				role: "operation",
+				status: "implemented" as const,
+			};
+		});
+		const eligibility = {
+			...base.eligibility,
+			category: linked.category,
+			status:
+				linked.status === "complete" ? "eligible" : "insufficient evidence",
+			reason:
+				"Related database writes and processing steps establish a shared workflow.",
+			evidence: linked.purpose.refs,
+		};
+		return {
+			...base,
+			category: linked.category,
+			eligibility,
+			purpose: linked.purpose.text,
+			purposeEvidence: linked.purpose.refs,
+			features,
+			methods: [],
+			modules: linked.modules.map((m) => m.name),
+			imports: linked.relationships.map((e) => e.from + " → " + e.to),
+			evidence: linked.evidence,
+			limitations: linked.limitations,
+			knowledge: linked,
+		};
+	}
+	// Preserve small projects and pre-V2 transfers. Never infer business purpose from
+	// an isolated UI or infrastructure helper when there is no coherent action.
+	const useful = base.features.filter(
+		(x) =>
+			!/\b(?:router|middleware|provider|client|component|handler|adapter|pool|context|page|hook|layout|config|environment)\b/i.test(
+				x.text,
+			),
+	);
+	const ml = base.category === "AI/ML project";
+	const actions = useful.length ? useful : base.features;
+	const claim = (x: { id: string; text: string }) => ({
+		text: x.text,
+		refs: [x.id],
+	});
+	const meaningful = ml || useful.length > 0;
+	const status =
+		base.eligibility.status !== "eligible"
+			? "failed"
+			: meaningful
+				? "complete"
+				: "partial";
+	const fallback = base.purposeEvidence[0] ?? base.evidence[0]?.id;
+	if (!fallback || status === "failed")
+		return { ...base, knowledge: null as Knowledge | null };
+	const focus = actions.slice(0, 2);
+	const purpose =
+		useful.length && useful.length < base.features.length
+			? base.category +
+				" to " +
+				focus
+					.map((v) => v.text.replace(/ via [A-Z]+$/, "").toLowerCase())
+					.join(" and ")
+			: base.purpose;
+	const refs = focus.length ? focus.map((x) => x.id) : base.purposeEvidence;
+	const steps = base.methods
+		.slice()
+		.sort((a, b) =>
+			ml
+				? (base.evidence.find((e) => e.id === a.id)?.line ?? 0) -
+					(base.evidence.find((e) => e.id === b.id)?.line ?? 0)
+				: 0,
+		);
+	const modules = base.modules.flatMap((path) => {
+		const x = [...actions, ...steps].find((c) => c.path === path);
+		return x ? [{ name: path, type: x.role, ...claim(x) }] : [];
+	});
+	const evidence = base.evidence.map((e) => ({ ...e, end: e.line }));
+	const relationships = base.imports.flatMap((s) => {
+		const [from, to] = s.split(" -> ");
+		const edge = packet?.facts.find(
+			(f) => f.kind === "import" && f.path === from && f.value === to,
+		);
+		if (
+			!edge ||
+			!from ||
+			!to ||
+			![from, to].every((p) => modules.some((m) => m.name === p))
+		)
+			return [];
+		evidence.push({
+			id: edge.id,
+			title: "Local dependency",
+			path: from,
+			line: edge.line,
+			end: edge.end,
+		});
+		return [
+			{
+				from,
+				to,
+				text: "Imports a local dependency",
+				refs: [edge.id],
+				confirmed: true,
+			},
+		];
+	});
+	const knowledge = knowledgeSchema.parse({
+		version: 2,
+		name: p.name,
+		category: base.category,
+		purpose: { text: purpose, refs },
+		problem:
+			base.problem?.status === "implemented" ? claim(base.problem) : null,
+		users: null,
+		objectives: focus.map(claim),
+		capabilities: (ml ? steps : actions).map(claim),
+		stack: base.stack.map(claim),
+		modules,
+		relationships,
+		workflow: (steps.length ? steps : actions).map(claim),
+		entities: base.evidence
+			.filter((e) => e.title.startsWith("Schema:"))
+			.map((e) => ({ text: e.title.slice(7).trim(), refs: [e.id] })),
+		integrations: [],
+		implementation: steps.map(claim),
+		strengths: [],
+		limitations: base.limitations,
+		questions: relationships.length
+			? []
+			: ["How do these operations connect at runtime?"],
+		documentation: base.documentation
+			.map((x) => ({ text: x.text || "Unverified", refs: [x.id] }))
+			.filter((x) => x.text.length > 1),
+		evidence,
+		coverage: packet?.coverage ?? {
+			discovered: p.coverage.total,
+			indexed: 0,
+			retrieved: p.coverage.selected,
+			analyzed: base.analyzed,
+		},
+		status,
+	});
+	return {
+		...base,
+		purpose,
+		purposeEvidence: refs,
+		features: actions,
+		knowledge,
 	};
 }

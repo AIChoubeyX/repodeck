@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { tokens } from "./ai/prompts";
 import { classify, sensitive, suspicious } from "./filter";
+import { repositoryMap } from "./investigation";
 import { type defaults, scan } from "./scan";
 export type Row = {
 	path: string;
@@ -87,6 +88,7 @@ export function select(
 	limits: Partial<typeof defaults> = {},
 	audit = false,
 ) {
+	const map = repositoryMap();
 	const rows = new Map<string, Row>(),
 		refs = new Map<string, string[]>(),
 		hashes = new Map<string, string>();
@@ -129,6 +131,7 @@ export function select(
 				item.category = "Duplicate";
 			} else hashes.set(hash, path);
 			rows.set(path, item);
+			if (publicPath(path)) map.index(item, content);
 			const imports = Array.from(
 				content.matchAll(
 					/^\s*import\s+(?:[^;\n]*?\s+from\s+)?["'](\.[^"'\n]+)["']/gm,
@@ -156,7 +159,9 @@ export function select(
 			if (!target) continue;
 			if (target.score > 1) target.score = Math.min(130, target.score + 4);
 			links.push({ from, to: dest });
+			map.link(from, dest);
 		}
+	for (const r of rows.values()) if (r.score > 1) r.score += map.boost(r.path);
 	const eligible = [...rows.values()]
 		.filter((r) => r.score > 0)
 		.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path, "en"));
@@ -183,7 +188,7 @@ export function select(
 			r.reason = "selected by relevance and module balance";
 		}
 	}
-	return { report, rows, links, eligible: eligible.length };
+	return { report, rows, links, map, eligible: eligible.length };
 }
 export function publicPath(path: string) {
 	return (

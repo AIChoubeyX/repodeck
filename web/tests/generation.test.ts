@@ -374,3 +374,83 @@ test("Uploads check signatures, size, dimensions and output format", async () =>
     normalize({ id, data: wide.toString("base64"), mime: "image/png" }),
   );
 });
+
+test("approved investigation is bounded, isolated by owner and releases on invalid requests", async () => {
+  const approved = {
+    ...source,
+    metrics: {
+      version: 2,
+      eligible: 4,
+      selected: 4,
+      analyzed: 4,
+      excluded: 4,
+      partial: 0,
+      modules: [],
+      groups: [],
+      imports: [],
+      warnings: [],
+      investigation: {
+        version: 2,
+        digest: "a".repeat(64),
+        coverage: { discovered: 8, indexed: 4, analyzed: 4, retrieved: 1 },
+        facts: [
+          {
+            id: "k" + "0".repeat(14),
+            kind: "route",
+            path: "src/main.ts",
+            line: 1,
+            end: 1,
+            value: "PATCH /loans",
+          },
+        ],
+      },
+    },
+  };
+  const actions: string[] = [];
+  const operation: Operation = async (op) => {
+    actions.push(op);
+    return op === "reserve"
+      ? { state: "reserved", project: approved }
+      : { state: "saved" };
+  };
+  let calls = 0,
+    total = 0,
+    completion = 0;
+  const attempt = (owner: string, file: number) =>
+    generate(
+      { ...settings, mode: "ai" },
+      operation,
+      async (body, _, options) => {
+        assert.ok(options);
+        calls++;
+        total += options.estimate;
+        completion += options.max;
+        assert.ok(
+          !JSON.stringify(body).includes("Ignore previous instructions"),
+        );
+        return JSON.stringify(
+          options.max === 600
+            ? {
+                hypothesis: "Manage loans",
+                requests: [
+                  {
+                    op: "inspect_module",
+                    file,
+                    question: "Which loan operation?",
+                  },
+                ],
+              }
+            : { capabilities: [0], relationships: [], steps: [0] },
+        );
+      },
+      owner,
+    );
+  await attempt("first", 0);
+  assert.equal(actions.at(-1), "finish");
+  assert.ok(total <= 6000 && completion === 1800);
+  await attempt("first", 0);
+  assert.equal(calls, 2);
+  await assert.rejects(attempt("second", 999));
+  assert.equal(calls, 3);
+  assert.equal(actions.at(-1), "release");
+});

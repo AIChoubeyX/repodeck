@@ -13,7 +13,7 @@ export async function POST(r: Request) {
   const i = await currentSession();
   if (!i) return reply(401);
   try {
-    await run(i.uid, await readJson(r, 8192));
+    await run(i.uid, await readJson(r, 8192), r.signal);
     return reply(200, { ok: true });
   } catch (e) {
     return reply(e instanceof GenerationError ? 400 : 503, {

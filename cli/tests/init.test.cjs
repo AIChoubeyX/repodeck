@@ -32,29 +32,33 @@ for (const state of ["pending", "rejected", "cancel", "approved"])
 		const requests = [],
 			urls = [];
 		let consent = false;
-		const run = connect(base, root, {
-			async post(body) {
-				requests.push(body);
-				if (body.action === "start") return { id };
-				if (body.action === "poll")
-					return state === "pending" || state === "rejected"
-						? { state }
-						: { state: "approved", account: "test@example.com" };
-				if (body.action === "transfer") {
-					assert.ok(consent);
-					return { projectId: id };
-				}
-				return {};
+		const run = connect(
+			base,
+			require("node:path").resolve(root, "../quality/loans"),
+			{
+				async post(body) {
+					requests.push(body);
+					if (body.action === "start") return { id };
+					if (body.action === "poll")
+						return state === "pending" || state === "rejected"
+							? { state }
+							: { state: "approved", account: "test@example.com" };
+					if (body.action === "transfer") {
+						assert.ok(consent);
+						return { projectId: id };
+					}
+					return {};
+				},
+				open: (url) => urls.push(url),
+				wait: async () => {},
+				confirm: async (account, body) => {
+					assert.equal(account, "test@example.com");
+					assert.ok(body.findings.length);
+					consent = state === "approved";
+					return consent;
+				},
 			},
-			open: (url) => urls.push(url),
-			wait: async () => {},
-			confirm: async (account, body) => {
-				assert.equal(account, "test@example.com");
-				assert.ok(body.findings.length);
-				consent = state === "approved";
-				return consent;
-			},
-		});
+		);
 		if (state === "approved") await run;
 		else
 			await assert.rejects(
