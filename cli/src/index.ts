@@ -3,7 +3,9 @@ import { writeFileSync } from "node:fs";
 import { Command, InvalidArgumentError } from "commander";
 import { run } from "./ai/command";
 import { defaults as ai, Problem } from "./ai/context";
+import { HybridIndex } from "./hybrid";
 import { init, preview } from "./init";
+import { RepositoryIndex } from "./retrieval";
 import { defaults, scan } from "./scan";
 
 function positive(value: string) {
@@ -44,7 +46,7 @@ Selected bytes ${s.totalSelectedBytes} | skipped directories ${s.skippedDirector
 Languages  ${report.languages.join(", ") || "Unknown"}
 Frameworks and runtimes  ${report.frameworks.join(", ") || "Unknown"}`);
 			for (const warning of report.warnings)
-				console.error("Warning —", warning);
+				console.error("Warning ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â", warning);
 			if (output) {
 				try {
 					writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`, {
@@ -141,4 +143,89 @@ cli
 			process.exitCode = 1;
 		}
 	});
+
+import { EvidenceGraph } from "./graph";
+import { investigateOffline } from "./offline";
+import { assess, Registry } from "./tools";
+
+for (const action of ["index", "search", "graph", "investigate"]) {
+	const cmd = cli
+		.command(action)
+		.description("Inspect local repository evidence offline")
+		.option("-p, --path <directory>", "repository", ".")
+		.option("--chunks", "include local source chunks")
+		.option("--top <count>", "maximum results", positive, 10)
+		.option(
+			"--budget <tokens>",
+			"estimated source token limit",
+			positive,
+			4000,
+		);
+	if (action === "investigate")
+		cmd
+			.option("--offline", "local deterministic planning")
+			.option("--query <question>", "targeted investigation");
+	if (action === "search")
+		cmd
+			.argument("<text>")
+			.option("--expand-graph", "include related implementations")
+			.option("--mode <mode>", "sparse, dense or hybrid", "sparse")
+			.option("--candidates <count>", "per ranking", positive, 40)
+			.option("--smoothing <k>", "RRF constant", positive, 60);
+	cmd.action(async (text: unknown) => {
+		try {
+			const opts = cmd.opts(),
+				index = new RepositoryIndex(opts.path),
+				report = index.refresh();
+			let result: unknown;
+			if (action === "index")
+				result = {
+					...report,
+					chunksDetail: opts.chunks ? index.chunks() : undefined,
+				};
+			else if (action === "search") {
+				const engine = new HybridIndex(index);
+				const q = {
+					mode: opts.mode,
+					candidates: opts.candidates,
+					smoothing: opts.smoothing,
+					text: String(text),
+					scope: index.scope,
+					topK: opts.top,
+					budget: opts.budget,
+				};
+				const hits = opts.expandGraph
+					? await new EvidenceGraph(index).search(engine, q)
+					: await engine.search(q);
+				result = {
+					partial: report.partial,
+					indexMs: report.ms,
+					...hits,
+					assessment: assess(q.text, hits.results),
+				};
+			} else {
+				const graph = new EvidenceGraph(index);
+				result = {
+					partial: report.partial,
+					graphMs: graph.ms,
+					graphPartial: graph.partial,
+					...(action === "graph"
+						? {
+								scope: index.scope,
+								nodes: [...graph.nodes.values()],
+								edges: graph.edges,
+							}
+						: await investigateOffline(new Registry(graph), {
+								query: opts.query,
+								limits: { tokens: opts.budget },
+							})),
+				};
+			}
+			console.log(JSON.stringify(result, null, 2));
+		} catch {
+			console.error("Offline inspection failed. Check directory and limits.");
+			process.exitCode = 1;
+		}
+	});
+}
 void cli.parseAsync();

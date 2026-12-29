@@ -1,5 +1,5 @@
 import { isUtf8 } from "node:buffer";
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ignore, { type Ignore } from "ignore";
 import { analyzer } from "./analyze";
@@ -19,13 +19,25 @@ export function scan(
 	hooks?: {
 		inspect?: (path: string, content: string) => void;
 		exclude?: (path: string, reason: string) => void;
+		local?: {
+			stop: (phase: "walk" | "read", size: number) => boolean;
+			accept: (
+				path: string,
+				content: string,
+				size: number,
+				hashInput: Buffer,
+			) => void;
+		};
 		order?: Map<string, number>;
 	},
 ): Report {
 	const limits = { ...defaults, ...options };
 	const root = resolve(target);
+	const privateDecks = /(?:^|\/)references\/presentations(?:\/|$)/i;
 	if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory())
 		throw Error("Choose an existing directory, excluding symbolic links.");
+	if (privateDecks.test(realpathSync(root).replaceAll("\\", "/")))
+		throw Error("Private presentation directory excluded");
 	const stats: Report["statistics"] = {
 		totalFilesDiscovered: 0,
 		includedFiles: 0,
@@ -59,6 +71,7 @@ export function scan(
 		stats.excludedByReason[reason] = (stats.excludedByReason[reason] ?? 0) + 1;
 	}
 	function walk(prefix: string, rules: Rule[]) {
+		if (hooks?.local?.stop("walk", 0)) return;
 		const entries = readdirSync(join(root, prefix), { withFileTypes: true });
 		const local = entries.find((e) => e.name === ".gitignore");
 		if (local && !local.isDirectory()) {
@@ -71,11 +84,16 @@ export function scan(
 			];
 		}
 		for (const entry of entries) {
+			if (hooks?.local?.stop("walk", 1)) return;
 			if (entry.isSymbolicLink()) {
 				stats.skippedLinks++;
 				continue;
 			}
 			const path = prefix + entry.name;
+			if (privateDecks.test(join(root, path).replaceAll("\\", "/"))) {
+				stats.skippedDirectories++;
+				continue;
+			}
 			const dir = entry.isDirectory();
 			let ignored = false;
 			for (const rule of rules) {
@@ -90,7 +108,12 @@ export function scan(
 				suspicious.test(entry.name) ||
 				entry.name.includes("\\");
 			if (dir) {
-				if (ignored || privateName || skipDir.test(entry.name)) {
+				if (
+					ignored ||
+					privateName ||
+					skipDir.test(entry.name) ||
+					(hooks?.local && entry.name === ".repodeck-local")
+				) {
 					stats.skippedDirectories++;
 					continue;
 				}
@@ -143,6 +166,7 @@ export function scan(
 				exclude("fileSize");
 				continue;
 			}
+			if (hooks?.local?.stop("read", stat.size)) break;
 			bytes = readFileSync(file);
 		} catch {
 			exclude("unreadable");
@@ -182,10 +206,18 @@ export function scan(
 						Array.isArray(cell.source) ? cell.source.join("") : cell.source,
 					)
 					.join("\n");
-				if (!content.trim() || suspicious.test(content)) continue;
+				if (!content.trim() || suspicious.test(content)) {
+					if (hooks?.local) exclude("unsafeNotebook");
+					continue;
+				}
 			} catch {
+				if (hooks?.local) exclude("invalidNotebook");
 				continue;
 			}
+		}
+		if (hooks?.local) {
+			hooks.local.accept(path, content, bytes.length, bytes);
+			continue;
 		}
 		hooks?.inspect?.(path, content);
 		analysis.inspect(path, content);

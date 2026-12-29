@@ -18,11 +18,13 @@
 		"test:live": "npm run build && node dist/index.js analyze --path ../fixtures/next --inspect --output ../repodeck-live-repeat.json"
 	},
 	"dependencies": {
+		"@huggingface/tokenizers": "0.1.3",
 		"commander": "^13",
 		"gpt-tokenizer": "^3.4.0",
 		"ignore": "^7",
-		"zod": "^4",
-		"typescript": "^5"
+		"onnxruntime-web": "1.22.0",
+		"typescript": "^5",
+		"zod": "^4"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2",
