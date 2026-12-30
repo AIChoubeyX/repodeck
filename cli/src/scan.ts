@@ -33,7 +33,8 @@ export function scan(
 ): Report {
 	const limits = { ...defaults, ...options };
 	const root = resolve(target);
-	const privateDecks = /(?:^|\/)references\/presentations(?:\/|$)/i;
+	const privateDecks =
+		/(?:^|\/)(?:references\/presentations|\.repodeck-local\/v3\/stage4)(?:\/|$)/i;
 	if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory())
 		throw Error("Choose an existing directory, excluding symbolic links.");
 	if (privateDecks.test(realpathSync(root).replaceAll("\\", "/")))

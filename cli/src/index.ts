@@ -5,6 +5,7 @@ import { run } from "./ai/command";
 import { defaults as ai, Problem } from "./ai/context";
 import { HybridIndex } from "./hybrid";
 import { init, preview } from "./init";
+import { references } from "./references/commands";
 import { RepositoryIndex } from "./retrieval";
 import { defaults, scan } from "./scan";
 
@@ -228,4 +229,6 @@ for (const action of ["index", "search", "graph", "investigate"]) {
 		}
 	});
 }
+
+references(cli);
 void cli.parseAsync();

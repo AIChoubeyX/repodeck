@@ -13,6 +13,16 @@ export const limits = {
 	ms: 15000,
 	chunks: 12000,
 };
+export function bm25Term(
+	total: number,
+	df: number,
+	freq: number,
+	length: number,
+	average: number,
+) {
+	const idf = Math.log(1 + (total - df + 0.5) / (df + 0.5));
+	return (idf * freq * 2.2) / (freq + 1.2 * (0.25 + (0.75 * length) / average));
+}
 export function terms(text: string) {
 	const list: string[] = [];
 	for (const [raw] of text.matchAll(/[\p{L}\p{N}_]+/gu)) {
@@ -339,10 +349,7 @@ export class RepositoryIndex {
 					freq += (fields[key] ?? 0) * w[key];
 				if (!freq) continue;
 				const df = this.df.get(t) ?? 0;
-				const idf = Math.log(1 + (this.docs.length - df + 0.5) / (df + 0.5));
-				score +=
-					(idf * freq * 2.2) /
-					(freq + 1.2 * (0.25 + (0.75 * length) / this.average));
+				score += bm25Term(this.docs.length, df, freq, length, this.average);
 				matched.push(t);
 			}
 			if (score > 0) candidates.push({ chunk, score, matched });

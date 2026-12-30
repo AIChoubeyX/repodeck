@@ -42,6 +42,9 @@ function order(
 ) {
 	return b.score - a.score || a.id.localeCompare(b.id, "en");
 }
+export function reciprocal(rank: number | undefined, k = 60) {
+	return rank ? 1 / (k + rank) : 0;
+}
 export function fuse(sparse: Candidate[], dense: Candidate[], k = 60) {
 	const union = new Map<
 		string,
@@ -58,8 +61,8 @@ export function fuse(sparse: Candidate[], dense: Candidate[], k = 60) {
 		}
 	}
 	return Array.from(union.values(), ({ chunk, sparse, dense }) => {
-		const bm25 = sparse ? 1 / (k + sparse) : 0,
-			semantic = dense ? 1 / (k + dense) : 0;
+		const bm25 = reciprocal(sparse, k),
+			semantic = reciprocal(dense, k);
 		return {
 			...chunk,
 			method: "RRF",
