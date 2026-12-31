@@ -6,6 +6,8 @@
     "node": ">=24.12.0"
   },
   "scripts": {
+    "v3": "tsx scripts/v3/run.ts",
+    "test:v3": "tsx --test scripts/v3/*.test.ts",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",

@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { digest } from "../../../cli/src/chunks";
+import { canonical, synthesis } from "./knowledge";
+import { safe, type Investigation } from "./session";
+import { model } from "./model";
+
+export function cacheId(s: Investigation, owner: string) {
+  return digest(
+    JSON.stringify([
+      "v3.0-stage5.1",
+      model,
+      owner,
+      s.fingerprint,
+      s.graphEnabled,
+    ]),
+  );
+}
+export function snapshot(s: Investigation, data: z.infer<typeof synthesis>) {
+  return {
+    data,
+    ranges: [...s.issued.values()].map(({ id, start, end }) => ({
+      id,
+      start,
+      end,
+    })),
+  };
+}
+export function restore(s: Investigation, raw: unknown) {
+  const { data, ranges } = z
+    .strictObject({
+      data: synthesis,
+      ranges: z
+        .array(
+          z.strictObject({
+            id: z.string(),
+            start: z.number().int(),
+            end: z.number().int(),
+          }),
+        )
+        .max(40),
+    })
+    .parse(raw);
+  for (const { id, start, end } of ranges) {
+    const c = s.registry.graph.chunks.get(id);
+    if (!c || start < c.start || end > c.end || start > end)
+      throw Error("Stale evidence");
+    const content = c.content
+      .split("\n")
+      .slice(start - c.start, end - c.start + 1)
+      .join("\n");
+    if (!safe(content + " " + c.path)) throw Error("Unsafe cached range");
+    s.issued.set(id, {
+      id,
+      start,
+      end,
+      path: c.path,
+      content,
+      tokens: c.tokens,
+    });
+  }
+  return { knowledge: canonical(s, data), data };
+}

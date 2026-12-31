@@ -9,7 +9,7 @@ import {
 	schemaPattern,
 } from "./tools";
 
-const goals = {
+export const goals = {
 	identity: "project name overview",
 	purpose: "purpose overview application",
 	problem: "problem motivation",
@@ -271,6 +271,39 @@ function knowledge(
 				});
 		}
 	}
+	return projectKnowledge({
+		topics,
+		category,
+		claims,
+		candidates,
+		contradictions,
+		verified,
+		technology: [...technology].map((name) => ({
+			name,
+			refs: [...(technologyRefs.get(name) ?? [])],
+		})),
+	});
+}
+
+export function projectKnowledge({
+	topics,
+	category,
+	claims,
+	candidates,
+	contradictions,
+	verified,
+	technology,
+	coreSupported,
+}: {
+	topics: Topic[];
+	category: string;
+	claims: Claim[];
+	candidates: Claim[];
+	contradictions: Claim[];
+	verified: Registry["graph"]["edges"];
+	technology: { name: string; refs: string[] }[];
+	coreSupported?: boolean;
+}) {
 	const statuses = {} as Record<Topic, Status>;
 	for (const t of Object.keys(goals) as Topic[])
 		statuses[t] = contradictions.some((c) => c.topic === t)
@@ -283,10 +316,11 @@ function knowledge(
 						? "unknown"
 						: "not applicable";
 	const primary =
-		verified.length > 0 ||
-		candidates.some((c) =>
-			["training", "inference", "storage"].includes(c.topic),
-		);
+		coreSupported ??
+		(verified.length > 0 ||
+			candidates.some((c) =>
+				["training", "inference", "storage"].includes(c.topic),
+			));
 	if (!primary) statuses.purpose = "insufficient";
 	else if (statuses.purpose === "unknown") statuses.purpose = "partial";
 	const completed = topics.filter((t) => statuses[t] === "supported");
@@ -304,10 +338,7 @@ function knowledge(
 			]),
 		),
 		category,
-		technology: [...technology].map((name) => ({
-			name,
-			refs: [...(technologyRefs.get(name) ?? [])],
-		})),
+		technology,
 		claims,
 		candidates,
 		contradictions,
