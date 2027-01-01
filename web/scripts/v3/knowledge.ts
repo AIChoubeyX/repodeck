@@ -5,6 +5,8 @@ import type { Knowledge } from "../../../cli/src/references/authoring";
 import { suspect } from "../../../cli/src/semantic";
 import type { Investigation } from "./session";
 import type { Model } from "./model";
+import { coverage, dispatch, gaps, relations, targeted } from "./planner";
+import { objectives, signals } from "./structure";
 
 const decision = z.strictObject({
   gap: z.string().max(250),
@@ -39,6 +41,8 @@ export const synthesis = z.strictObject({
         status: z.enum([
           "implemented",
           "documented",
+          "experimental",
+          "planned",
           "partial",
           "contradictory",
         ]),
@@ -93,8 +97,24 @@ export function canonical(s: Investigation, data: Findings): Knowledge {
     const refs = f.support.map(({ id, quote }) => {
       const row = s.resolve(id);
       const c = s.registry.graph.chunks.get(row.id)!;
-      if (!row.content.includes(quote) || quote.trim().length < 5)
+      if (
+        !row.content.includes(quote) ||
+        quote.trim().length < 5 ||
+        !/[A-Za-z]{3}/.test(quote)
+      )
         throw new Partial("Unanchored");
+      if (
+        f.status === "implemented" &&
+        !s.tree.active(c) &&
+        s.tree.status.get(c.path) !== "documentation"
+      )
+        throw new Partial("Non-runtime source");
+      if (
+        f.topic === "entry" &&
+        f.status === "implemented" &&
+        !["entry", "route"].includes(s.tree.status.get(c.path) ?? "")
+      )
+        throw new Partial("Unconfirmed entry");
       if (
         !/Documentation|Configuration|Test/.test(c.role) &&
         !["section", "configuration", "import"].includes(c.type) &&
@@ -121,10 +141,19 @@ export function canonical(s: Investigation, data: Findings): Knowledge {
     target.push({
       topic: f.topic,
       text: f.status === "documented" ? "Documented: " + f.text : f.text,
-      refs,
+      refs: [...new Set(refs)],
     });
   }
-  const evidence = [...s.issued.values()]
+  const evidence = [
+    ...new Map(
+      data.findings.flatMap((f) =>
+        f.support.map((a) => {
+          const e = s.resolve(a.id);
+          return [e.id, e] as const;
+        }),
+      ),
+    ).values(),
+  ]
     .filter((e) => ids.has(e.id))
     .map(({ id, path, start, end }) => ({
       id,
@@ -166,21 +195,107 @@ export function canonical(s: Investigation, data: Findings): Knowledge {
   return { scope: s.scope, fingerprint: s.fingerprint, evidence, project };
 }
 
+export function report(s: Investigation, k: Knowledge, data: Findings) {
+  const matrix = coverage(s, k);
+  const questions = [
+    ...new Set([
+      ...data.questions,
+      ...matrix.filter((c) => c.missing).map((c) => c.missing),
+    ]),
+  ];
+  const headings: Record<string, string> = {
+    purpose: "Executive summary and objective",
+    users: "Intended users",
+    entry: "Application entry points",
+    components: "Component responsibilities",
+    communication: "Relationships and data flow",
+    workflows: "End-to-end user journey and business logic",
+    features: "Algorithms",
+    storage: "Persistence",
+    security: "Authentication and security",
+    reliability: "Error handling",
+    integrations: "External services",
+  };
+  const lines = [
+    "# Project understanding",
+    data.category,
+    "## Technology evidence",
+    k.project.technology.map((t) => t.name).join(", "),
+    "Declared frameworks and packages require runtime confirmation. " +
+      s.overview.frameworks.join(", "),
+  ];
+  for (const topic of [
+    ...new Set([
+      "purpose",
+      "problem",
+      "users",
+      "capabilities",
+      "entry",
+      "components",
+      "communication",
+      "workflows",
+      ...topics,
+    ]),
+  ]) {
+    const group = data.findings.filter((f) => f.topic === topic);
+    if (!group.length) continue;
+    lines.push("## " + (headings[topic] ?? topic));
+    for (const f of group)
+      lines.push(
+        f.text + " (" + f.status + ")",
+        [
+          ...new Set(
+            f.support.map((a) => {
+              const e = s.resolve(a.id);
+              return a.id + " " + e.path + " L" + e.start + "-" + e.end;
+            }),
+          ),
+        ].join(", "),
+      );
+  }
+  lines.push(
+    "## Verified static calls",
+    ...k.project.verified.map((e) =>
+      [
+        s.registry.graph.chunks.get(e.from)?.symbol,
+        "calls",
+        s.registry.graph.chunks.get(e.to)?.symbol,
+        e.path,
+        "L" + e.start,
+      ].join(" "),
+    ),
+  );
+  if (!k.project.verified.length)
+    lines.push("No direct call verified between cited source ranges.");
+  lines.push("## Unresolved", ...questions.map((q) => "- " + q));
+  return { matrix, questions, markdown: lines.join("\n\n") };
+}
 export async function investigate(
   s: Investigation,
   m: Model,
   progress: (p: string) => void,
 ) {
   progress("Retrieving project evidence");
-  await s.call({ tool: "get_repository_overview", limit: 3, budget: 900 });
-  const text = "main application start create generate workflow";
-  await s.call({ tool: "search_code", text, mode: "sparse", limit: 2 });
+  await s.attempt({ tool: "get_repository_overview", limit: 3, budget: 1000 });
+  const available = s.tree.available;
+  if (available.includes("routes")) await s.attempt({ tool: "inspect_routes" });
+  if (available.includes("storage"))
+    await s.attempt({ tool: "inspect_schema" });
+  await targeted(s, ["entry", "capabilities", "workflows"], 4);
   const warmup = new AbortController();
   const pending =
-    s.registry.graph.chunks.size > 40
-      ? s.warm(text, AbortSignal.any([s.signal, warmup.signal])).catch(() => {
-          s.timing.denseFallback = true;
-        })
+    s.registry.graph.chunks.size > 40 && !s.replay.length
+      ? s
+          .warm(
+            available
+              .map((t) => goals[t])
+              .join(" ")
+              .slice(0, 380),
+            AbortSignal.any([s.signal, warmup.signal]),
+          )
+          .catch(() => {
+            s.timing.denseFallback = true;
+          })
       : Promise.resolve();
   for (const phase of ["plan", "correct"] as const) {
     progress(
@@ -188,7 +303,10 @@ export async function investigate(
         ? "Investigating architecture"
         : "Investigating workflows",
     );
-    const sources = s.packet(phase === "plan" ? 1700 : 3000);
+    const sources = s.packet(phase === "plan" ? 1500 : 2400);
+    const missing = gaps(s);
+    s.pending.clear();
+    missing.forEach((t) => s.pending.add(t));
     const d = await m.ask(
       phase,
       decision,
@@ -196,54 +314,150 @@ export async function investigate(
         (s.graphEnabled
           ? "follow_dependencies {id,direction} in/out/both. "
           : "") +
-        (phase === "plan"
-          ? "Discover core business logic, entry points, architecture and purpose."
-          : "Correct missing or conflicting evidence. Prioritize implementation of workflows, capabilities, storage, limitations and security. Use different queries."),
-      { overview: s.overview, sources, history: s.history },
+        "Choose precise file paths and named symbols from structural observations. Use inspect_routes for endpoints, inspect_schema for data, references for callers and ranges for ambiguous implementation. Address missing objectives across modules. Avoid generic words and duplicate requests. Treat development scripts as separate.",
+      { overview: s.overview, sources, missing, issues: s.issues.slice(-4) },
     );
+    s.pending.add(d.gap);
     for (const { tool, args } of d.calls) {
-      const fields = z.record(z.string(), z.unknown()).parse(JSON.parse(args));
-      if (
-        tool === "search_code" &&
-        ["dense", "hybrid"].includes(String(fields.mode))
-      )
+      if (tool === "search_code" && /hybrid|dense/.test(args)) await pending;
+      await dispatch(s, tool, args, sources);
+    }
+    if (phase === "plan") {
+      await relations(s);
+      if (s.registry.graph.chunks.size > 40) {
         await pending;
-      if (["scope", "limit", "budget", "tool"].some((k) => k in fields))
-        throw Error("Reserved argument");
-      if ("id" in fields) {
-        const key = z.string().parse(fields.id);
-        if (!Object.hasOwn(sources, key)) throw Error("Unavailable id");
-        fields.id = s.resolve(key).id;
+        const terms = gaps(s)
+          .slice(0, 3)
+          .map((t) => goals[t])
+          .join(" ");
+        if (terms)
+          await s.attempt({ tool: "search_code", text: terms, mode: "hybrid" });
       }
-      await s.call({ ...fields, tool, limit: 3, budget: 1200 });
     }
   }
   warmup.abort();
+  await pending;
+  const missing = gaps(s);
+  await targeted(s, missing, 4);
+  const major = new Set(
+    s.tree.ordered
+      .filter(
+        (c) =>
+          s.tree.active(c) &&
+          ["entry", "route", "reachable"].includes(
+            s.tree.status.get(c.path) ?? "",
+          ),
+      )
+      .map((c) => c.module),
+  );
+  for (const e of s.issued.values())
+    major.delete(s.registry.graph.chunks.get(e.id)!.module);
+  for (const moduleName of [...major].slice(0, 2))
+    await s.attempt({ tool: "inspect_module", module: moduleName, limit: 3 });
+  if (
+    s.tree.calls.length &&
+    !s.tree.calls.some((e) => s.issued.has(e.from) && s.issued.has(e.to))
+  )
+    await relations(s);
+  if (
+    !Array.from(s.issued.keys()).some((id) =>
+      s.tree.active(s.registry.graph.chunks.get(id)!),
+    )
+  )
+    throw new Partial("No execution evidence");
   progress("Verifying project understanding");
-  const sources = s.packet(3190);
-  const data = await m.ask(
-    "synthesize",
-    synthesis,
-    "Explain the application in 10-16 compact findings. Include identity, purpose as executive summary, problem, users, capabilities, components with responsibilities, communication, ordered workflows, stack and algorithms, data, integrations, security, reliability, strengths and limitations where supported. Use implemented for source-backed purpose, components, workflows and capabilities. Separate intentions, partial evidence and conflicts. List unresolved questions. Each support needs an E-number and a short exact contiguous quote (5-100 chars) demonstrating behavior.",
-    { sources },
-  );
-  for (const f of data.findings)
-    for (const a of f.support)
-      if (!Object.hasOwn(sources, a.id)) throw new Partial("Missing citation");
-  const knowledge = canonical(s, data);
-  const cited = Object.fromEntries(
-    Object.entries(sources).filter(([id]) =>
-      data.findings.some((f) => f.support.some((a) => a.id === id)),
-    ),
-  );
-  accept(
-    await m.ask("verify", review, audit, {
-      sources: cited,
-      findings: data.findings.map((f) => ({
-        ...f,
-        support: f.support.map((a) => a.id),
-      })),
-    }),
-  );
-  return { knowledge, data };
+  const task =
+    "Explain the whole application independently of any slides. Include executive purpose, problem, users, capabilities, component responsibilities, verified relationships, data flow, ordered workflows, stack, algorithms, persistence, access control, integrations, error handling, strengths and constraints where supported. Include implemented findings on purpose, capabilities, components and workflows only with executable support. Separate documented, planned, experimental, partial and contradictory observations. Copy exact E IDs and short exact contiguous quotes. No comments or imports as proof. Explicitly identify open questions.";
+  let problems: string[] = [];
+  for (const phase of ["synthesize", "repair"] as const) {
+    const sources = s.packet(2900);
+    const aliases = new Map(
+      Object.keys(sources).map((id) => [s.resolve(id).id, id]),
+    );
+    const calls = s.tree.calls
+      .filter((e) => aliases.has(e.from) && aliases.has(e.to))
+      .map((e) => [aliases.get(e.from), aliases.get(e.to)])
+      .slice(0, 5);
+    const data = await m.ask(phase, synthesis, task, {
+      sources,
+      staticCallsFromTo: calls,
+      priorIssues: problems,
+      unresolved: gaps(s),
+    });
+    try {
+      for (const f of data.findings)
+        for (const a of f.support)
+          if (!Object.hasOwn(sources, a.id))
+            throw new Partial("Unknown citation");
+      const knowledge = canonical(s, data);
+      if (
+        phase === "synthesize" &&
+        calls.length &&
+        !knowledge.project.verified.length
+      )
+        throw new Partial(
+          "Check communication and cite both supported call endpoints",
+        );
+      const unresolved = coverage(s, knowledge).filter(
+        (c) => c.applicable && c.status !== "supported",
+      );
+      s.pending.clear();
+      unresolved.forEach((x) => s.pending.add(x.topic));
+      const critical = unresolved.filter(
+        (c) =>
+          [
+            "entry",
+            "communication",
+            "storage",
+            "security",
+            "interface",
+          ].includes(c.topic) && c.evidence.length,
+      );
+      if (
+        phase === "repair" &&
+        critical.some((c) => c.topic === "entry") &&
+        s.overview.entries.length
+      )
+        throw new Partial("Production entry not established");
+      if (phase === "synthesize" && critical.length > 1)
+        throw new Partial(
+          "Investigate " + critical.map((x) => x.topic).join(", "),
+        );
+      const cited = Object.fromEntries(
+        Object.entries(sources).filter(([id]) =>
+          data.findings.some((f) => f.support.some((a) => a.id === id)),
+        ),
+      );
+      const r = await m.ask(
+        phase === "synthesize" ? "verify" : "recheck",
+        review,
+        audit +
+          " Check each exact source, implementation status and workflow order. Scripts do not establish deployment. Flag unsupported assertions.",
+        {
+          sources: cited,
+          findings: data.findings.map((f) => ({
+            ...f,
+            support: f.support.map((a) => a.id),
+          })),
+        },
+      );
+      problems = r.issues;
+      accept(r);
+      return { knowledge, data };
+    } catch (error) {
+      if (!(error instanceof Partial) || phase === "repair") throw error;
+      problems.push(error.message);
+      const needed = objectives.filter(
+        (t) =>
+          s.pending.has(t) ||
+          problems.some((p) => signals[t].test(p) || p.includes(t)),
+      );
+      await targeted(
+        s,
+        needed.length ? needed : ["components", "workflows", "capabilities"],
+        4,
+      );
+    }
+  }
+  throw new Partial("Knowledge not verified");
 }

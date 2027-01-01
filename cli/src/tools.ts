@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Chunk } from "./chunks";
+import { sensitive } from "./filter";
 import { type EvidenceGraph, relations } from "./graph";
 import { HybridIndex } from "./hybrid";
 import { terms } from "./retrieval";
@@ -66,6 +67,24 @@ export const response = z.strictObject({
 	tokens: z.number().int().nonnegative().max(4000),
 	mode: z.enum(["sparse", "hybrid", "dense"]).optional(),
 	fallback: z.string().max(256).optional(),
+	issue: z
+		.strictObject({
+			code: z.enum([
+				"unknown_module",
+				"invalid_path",
+				"ambiguous",
+				"empty",
+				"excluded",
+				"unsupported",
+				"budget",
+				"duplicate",
+			]),
+			suggestion: z.string().max(200),
+		})
+		.optional(),
+	semantic: z
+		.strictObject({ covered: z.number(), total: z.number(), hits: z.number() })
+		.optional(),
 });
 export const schemaPattern =
 	/\b(?:CREATE TABLE|INSERT INTO|UPDATE \w+ SET|DELETE FROM|SELECT .+ FROM|CREATE INDEX)\b/i;
@@ -74,19 +93,26 @@ export class Registry {
 	constructor(
 		readonly graph: EvidenceGraph,
 		engine = new HybridIndex(graph.index),
+		private priority?: (c: Chunk) => number,
 	) {
 		if (!engine.belongsTo(graph.index)) throw Error("Foreign index");
 		this.engine = engine;
 	}
 	async execute(raw: unknown, signal = AbortSignal.timeout(30000)) {
 		const parsed = request.safeParse(raw);
-		if (!parsed.success) throw Error("Invalid investigation tool request");
+		if (!parsed.success)
+			throw Object.assign(Error("Invalid investigation tool request"), {
+				code: "unsupported",
+				suggestion: "Check the tool name and required arguments.",
+			});
 		const q = parsed.data,
 			g = this.graph;
 		g.check(q.scope);
 		const stop = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
 		stop.throwIfAborted();
 		const all = [...g.chunks.values()];
+		let issue: z.infer<typeof response>["issue"],
+			semantic: z.infer<typeof response>["semantic"];
 		let list: Chunk[] = [],
 			mode: "sparse" | "hybrid" | "dense" | undefined,
 			fallback: string | undefined;
@@ -96,8 +122,17 @@ export class Registry {
 					...q,
 					signal: stop,
 					timeoutMs: 10000,
-					topK: q.limit,
+					topK: this.priority ? Math.min(24, q.limit * 4) : q.limit,
+					budget: this.priority ? 20000 : q.budget,
+					priority: this.priority,
+					maxNew: this.priority ? 6 : undefined,
 				});
+				if (r.stats)
+					semantic = {
+						covered: r.stats.covered,
+						total: r.stats.total,
+						hits: r.stats.hits,
+					};
 				mode = r.mode;
 				fallback = r.fallback;
 				list = r.results;
@@ -122,9 +157,59 @@ export class Registry {
 				];
 				break;
 			}
-			case "inspect_module":
-				list = all.filter((c) => c.module === q.module);
+			case "inspect_module": {
+				const selector = q.module
+					.replaceAll("\\", "/")
+					.replace(/^\.\/+/, "")
+					.replace(/\/+$/, "");
+				if (
+					!selector ||
+					/^(?:\/|[a-z]:)|(?:^|\/)\.\.?(?:\/|$)|\p{Cc}/iu.test(selector)
+				) {
+					issue = {
+						code: "invalid_path",
+						suggestion: "Use a repository-relative path without traversal.",
+					};
+					break;
+				}
+				if (
+					selector
+						.split("/")
+						.some(
+							(p) =>
+								sensitive.test(p) ||
+								/^(?:node_modules|\.git|\.repodeck-local)$/i.test(p),
+						) ||
+					/^references\/presentations/i.test(selector)
+				) {
+					issue = {
+						code: "excluded",
+						suggestion: "Choose an approved module from the overview.",
+					};
+					break;
+				}
+				list = all.filter((c) => c.path === selector);
+				if (!list.length)
+					list = all.filter(
+						(c) => c.module === selector || c.path.startsWith(selector + "/"),
+					);
+				if (!list.length) {
+					const matches = all.filter((c) => c.path.endsWith("/" + selector));
+					if (new Set(matches.map((c) => c.path)).size > 1)
+						issue = {
+							code: "ambiguous",
+							suggestion: "Specify the complete relative file path.",
+						};
+					else if (matches.length) list = matches;
+					else
+						issue = {
+							code: "unknown_module",
+							suggestion:
+								"Use the exact module identifier or file path in the overview.",
+						};
+				}
 				break;
+			}
 			case "find_references":
 				list = all.filter(
 					(c) =>
@@ -143,7 +228,14 @@ export class Registry {
 					.map((r) => r.chunk);
 				break;
 			case "inspect_routes":
-				list = all.filter((c) => c.type === "route");
+				list = all.filter(
+					(c) =>
+						c.type === "route" ||
+						/\/route\.[jt]s$/.test(c.path) ||
+						/\b(?:router|app)\.(?:get|post|put|delete|patch)\s*\(/i.test(
+							c.content,
+						),
+				);
 				break;
 			case "inspect_schema":
 				list = all.filter((c) => schemaPattern.test(c.content));
@@ -168,6 +260,38 @@ export class Registry {
 		g.check(q.scope);
 		stop.throwIfAborted();
 		const results = [];
+		if (this.priority && q.tool !== "read_source_range") {
+			const priority = this.priority;
+			const query =
+				q.tool === "search_code" ? new Set(terms(q.text)) : new Set<string>();
+			const scores = new Map(
+				list.map((c, i) => [
+					c.id,
+					priority(c) -
+						i * 5 +
+						[...new Set(terms(c.symbol + " " + c.path))].filter((t) =>
+							query.has(t),
+						).length *
+							9 +
+						[...new Set(terms(c.content))].filter((t) => query.has(t)).length *
+							6 +
+						(q.tool === "find_references" && c.symbol === q.symbol ? 80 : 0) +
+						(q.tool === "search_code" &&
+						(c.path === q.text || c.symbol === q.text)
+							? 100
+							: 0),
+				]),
+			);
+			list.sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
+			const seen = new Set<string>(),
+				first: Chunk[] = [],
+				more: Chunk[] = [];
+			for (const c of list) {
+				(seen.has(c.module) ? more : first).push(c);
+				seen.add(c.module);
+			}
+			list = [...first, ...more];
+		}
 		let tokens = 0;
 		for (const { id, path, start, end, content, tokens: cost } of list) {
 			if (!g.chunks.has(id)) throw Error("Unapproved evidence");
@@ -178,6 +302,22 @@ export class Registry {
 		}
 		return response.parse({
 			scope: q.scope,
+			semantic,
+			issue:
+				issue ??
+				(!results.length
+					? list.length
+						? {
+								code: "budget",
+								suggestion:
+									"Request a shorter range or increase the local tool budget.",
+							}
+						: {
+								code: "empty",
+								suggestion:
+									"Try a specific symbol or inspect a related module.",
+							}
+					: undefined),
 			tool: q.tool,
 			results,
 			tokens,

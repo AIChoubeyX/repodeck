@@ -129,12 +129,18 @@ test("corrective round, verification, reuse, isolation and editable export", asy
     "comparison",
   ].map((type, i) => ({
     type,
-    title: ["Parcel", "Label processing", "Routing", "Method", "Tradeoffs"][i],
+    title: [
+      "Parcel",
+      "Label processing",
+      "Component overview",
+      "Method",
+      "Tradeoffs",
+    ][i],
     items: [
       ["Consistent labels"],
-      ["Normalize input", "Convert casing"],
-      ["Route function", "String operations"],
-      ["Trim spaces", "Apply upper case"],
+      ["Normalize input", "Convert casing", "Remove stray spaces"],
+      ["Route function", "String operations", "Trim and uppercase"],
+      ["Receive label", "Trim spaces", "Apply upper case"],
       ["Consistent casing", "Storage unknown"],
     ][i],
     notes: "",
@@ -157,7 +163,11 @@ test("corrective round, verification, reuse, isolation and editable export", asy
     async (body) => {
       assert.match(body.messages[0].content, /untrusted/);
       assert.doesNotMatch(body.messages[1].content, /execute command/);
-      return { text: JSON.stringify(replies.shift()) };
+      const reply = replies.shift();
+      if (reply === data)
+        for (const f of data.findings)
+          f.support[0].id = [...s.aliases.keys()][0];
+      return { text: JSON.stringify(reply) };
     },
     signal,
     noWait,

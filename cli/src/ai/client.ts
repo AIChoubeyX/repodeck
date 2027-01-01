@@ -13,6 +13,7 @@ import {
 import { Problem } from "./problem";
 import type { request } from "./prompts";
 export type Config = {
+	onLimits?: (requests: string | null, tokens: string | null) => void;
 	model: string;
 	key: string;
 	provider?: "groq" | "gemini";
@@ -223,6 +224,10 @@ export async function send(
 					reasoning_effort: config.model === qwen ? "none" : "low",
 				}),
 			},
+		);
+		config.onLimits?.(
+			response.headers.get("x-ratelimit-limit-requests"),
+			response.headers.get("x-ratelimit-limit-tokens"),
 		);
 		if (!response.ok) throw await rejection(response, config.key);
 		const result = envelope.safeParse(await response.json().catch(() => null));

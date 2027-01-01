@@ -1,9 +1,12 @@
 import { type Chunk, digest } from "./chunks";
 import { localModel, type Provider, unit } from "./embedding";
 import { eligible, type Query, type RepositoryIndex, terms } from "./retrieval";
+import { Vectors } from "./vectors";
 
 type Mode = "dense" | "sparse" | "hybrid";
 export type Options = Query & {
+	maxNew?: number;
+	priority?: (chunk: Chunk) => number;
 	progress?: (indexed: number, total: number) => void;
 	mode: Mode;
 	representation?: "source" | "metadata";
@@ -84,11 +87,17 @@ function format(c: Chunk, representation: string) {
 }
 const maxBytes = 48 * 1024 * 1024;
 export class HybridIndex {
+	readonly disk?: Vectors;
+	private tail = Promise.resolve();
 	private cache = new Map<string, Entry>();
 	constructor(
 		private index: RepositoryIndex,
 		private provider: Provider = localModel,
-	) {}
+		directory?: string,
+	) {
+		if (directory)
+			this.disk = new Vectors(directory, index.scope, provider.dimension);
+	}
 	belongsTo(index: RepositoryIndex) {
 		return this.index === index;
 	}
@@ -102,6 +111,15 @@ export class HybridIndex {
 		if (q.mode !== "sparse") yield await this.search(q);
 	}
 	async search(q: Options) {
+		if (q.mode === "sparse") return this.retrieve(q);
+		const result = this.tail.then(() => this.retrieve(q));
+		this.tail = result.then(
+			() => {},
+			() => {},
+		);
+		return result;
+	}
+	private async retrieve(q: Options) {
 		const started = performance.now(),
 			count = q.candidates ?? 40,
 			k = q.smoothing ?? 60,
@@ -112,6 +130,8 @@ export class HybridIndex {
 			![count, k, top, timeout].every(
 				(n) => Number.isSafeInteger(n) && n >= 1,
 			) ||
+			(q.maxNew !== undefined &&
+				(!Number.isInteger(q.maxNew) || q.maxNew < 0 || q.maxNew > 12000)) ||
 			count > 100 ||
 			top > 100 ||
 			timeout > 600000 ||
@@ -168,6 +188,12 @@ export class HybridIndex {
 		let phase = "embedding generation";
 		try {
 			const chunks = this.index.chunks();
+			if (q.priority || q.maxNew !== undefined) {
+				const ranks = new Map(sparse.map((c, i) => [c.id, 100 - i]));
+				const score = (c: Chunk) =>
+					(ranks.get(c.id) ?? 0) + (q.priority?.(c) ?? 0);
+				chunks.sort((a, b) => score(b) - score(a));
+			}
 			if (!chunks.length) {
 				this.clear();
 				return baseline("No approved evidence");
@@ -188,6 +214,8 @@ export class HybridIndex {
 				);
 				const read = performance.now();
 				let entry = next.get(key) ?? this.cache.get(key);
+				const saved = !entry && this.disk?.get(key);
+				if (saved) entry = { key, rows: saved, checksum: checksum(saved) };
 				if (
 					entry &&
 					entry.key === key &&
@@ -199,6 +227,8 @@ export class HybridIndex {
 					readMs += performance.now() - read;
 				} else {
 					readMs += performance.now() - read;
+					if (q.maxNew !== undefined && vectors.size - hits >= q.maxNew)
+						continue;
 					const rows = (await this.provider.embed(input, cancel)).map((v) =>
 						unit(v, dimension),
 					);
@@ -206,6 +236,10 @@ export class HybridIndex {
 						throw Error("Invalid window count");
 					const stamp = performance.now();
 					entry = { key, rows, checksum: checksum(rows) };
+					cancel.throwIfAborted();
+					if (generation !== this.index.generation)
+						throw Error("Changed index");
+					this.disk?.put(key, rows);
 					writeMs += performance.now() - stamp;
 				}
 				bytes += entry.rows.length * dimension * 4;
@@ -218,6 +252,7 @@ export class HybridIndex {
 				// Associate by input hash so shifted source ranges can reuse vectors.
 			}
 			const indexingMs = performance.now() - begin;
+			if (!vectors.size) return baseline("No cached vectors");
 			phase = "query embedding";
 			cancel.throwIfAborted();
 			const query = unit(await this.provider.query(q.text, cancel), dimension);
@@ -234,7 +269,7 @@ export class HybridIndex {
 			for (const chunk of chunks) {
 				if (!eligible(chunk, q)) continue;
 				const rows = vectors.get(chunk.id);
-				if (!rows) throw Error("Missing vector");
+				if (!rows) continue;
 				const score = Math.max(...rows.map((v) => cosine(query, v)));
 				if (score > 0)
 					dense.push({ ...chunk, method: "cosine", score, rank: 0 });
@@ -252,7 +287,9 @@ export class HybridIndex {
 					dimension,
 					representation,
 					hits,
-					misses: chunks.length - hits,
+					misses: vectors.size - hits,
+					covered: vectors.size,
+					total: chunks.length,
 					bytes,
 					indexingMs,
 					readMs,

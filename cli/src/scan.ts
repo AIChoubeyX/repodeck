@@ -20,6 +20,7 @@ export function scan(
 		inspect?: (path: string, content: string) => void;
 		exclude?: (path: string, reason: string) => void;
 		local?: {
+			include?: (path: string, directory: boolean) => boolean;
 			stop: (phase: "walk" | "read", size: number) => boolean;
 			accept: (
 				path: string,
@@ -91,6 +92,11 @@ export function scan(
 				continue;
 			}
 			const path = prefix + entry.name;
+			if (
+				hooks?.local?.include &&
+				!hooks.local.include(path, entry.isDirectory())
+			)
+				continue;
 			if (privateDecks.test(join(root, path).replaceAll("\\", "/"))) {
 				stats.skippedDirectories++;
 				continue;

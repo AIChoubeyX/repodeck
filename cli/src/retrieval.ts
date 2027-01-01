@@ -106,7 +106,10 @@ export class RepositoryIndex {
 		this.df.clear();
 		this.average = 1;
 	}
-	refresh(options: Partial<typeof limits> = {}) {
+	refresh(
+		options: Partial<typeof limits> = {},
+		include?: (path: string, directory: boolean) => boolean,
+	) {
 		this.generation++;
 		const cap = { ...limits };
 		for (const key of Object.keys(cap) as (keyof typeof limits)[]) {
@@ -164,6 +167,7 @@ export class RepositoryIndex {
 				{
 					exclude,
 					local: {
+						include,
 						stop: (phase, size) => {
 							if (phase === "walk") {
 								entries += size;

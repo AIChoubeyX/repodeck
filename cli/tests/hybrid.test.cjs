@@ -42,6 +42,39 @@ test("normalized vectors and invalid values", () => {
 	for (const v of [0, Infinity, NaN])
 		assert.throws(() => unit(Float32Array.of(v), 1));
 });
+test("aborted indexing survives reconstruction, guarded by model and preprocessing", async (t) => {
+	const { root, index, provider, inputs } = setup(t);
+	const q = { scope: index.scope, text: "alpha", mode: "hybrid" };
+	const dir = path.join(root, "vectors");
+	const engine = new HybridIndex(index, provider, dir);
+	const stop = new AbortController();
+	await assert.rejects(
+		engine.search({
+			...q,
+			signal: stop.signal,
+			progress: (n) => {
+				if (n === 1) stop.abort();
+			},
+		}),
+	);
+	assert.equal(inputs.length, 1);
+	const restored = new HybridIndex(index, provider, dir);
+	const partial = await restored.search({ ...q, maxNew: 0 });
+	assert.equal(partial.stats.covered, 1);
+	assert.equal(partial.stats.hits, 1);
+	const [a, b] = await Promise.all([restored.search(q), restored.search(q)]);
+	assert.equal(a.stats.misses + b.stats.misses, 1);
+	assert.equal(inputs.length, 2);
+	assert.equal(
+		(await restored.search({ ...q, representation: "source" })).stats.misses,
+		2,
+	);
+	provider.model = "new-model";
+	assert.equal(
+		(await new HybridIndex(index, provider, dir).search(q)).stats.hits,
+		0,
+	);
+});
 test("RRF stable ties, no duplicate votes", () => {
 	const x = { id: "x", rank: 1 },
 		y = { id: "y", rank: 1 };

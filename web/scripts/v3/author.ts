@@ -84,6 +84,9 @@ export function facts(s: Investigation, k: Knowledge) {
     if (k.project.statuses[c.topic] === "supported") claims["F" + i] = c;
   });
   const links = new Map<string, string[]>();
+  const primary = Object.keys(claims)
+    .filter((id) => claims[id].topic === "capabilities")
+    .slice(0, 3);
   for (const edge of k.project.verified) {
     const [a, b] = [edge.from, edge.to].map(
       (id) => s.registry.graph.chunks.get(id)?.symbol,
@@ -95,6 +98,7 @@ export function facts(s: Investigation, k: Knowledge) {
     claims,
     links,
     context: {
+      primary,
       facts: Object.fromEntries(
         Object.entries(claims).map(([id, c]) => [id, [c.topic, c.text]]),
       ),
@@ -120,6 +124,26 @@ export function render(
   )
     throw new Partial("Structure");
   const seen = new Set<string>();
+  const visible = slides
+    .flatMap((slide) => [slide.title, ...slide.items])
+    .join(" ")
+    .toLowerCase();
+  for (const id of f.context.primary) {
+    const terms = f.claims[id].text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+    if (
+      !slides.some((slide) => slide.citations.includes(id)) ||
+      (terms.length &&
+        !terms.some((term) => visible.includes(term.slice(0, 5))))
+    )
+      throw new Partial("Missing visible capability " + id);
+  }
+  if (
+    f.context.links.length &&
+    !slides[2].items.some((item) => f.context.links.includes(item))
+  )
+    throw new Partial("Missing verified relationship");
+  if (!f.context.links.length && !/component overview/i.test(slides[2].title))
+    throw new Partial("Unverified architecture title");
   const plan: PlanSlide[] = slides.map(({ citations, ...slide }, i) => {
     const cited = citations.map((id) => {
       if (!Object.hasOwn(f.claims, id)) throw new Partial("Foreign citation");
@@ -143,6 +167,19 @@ export function render(
     )
       throw new Partial("Density");
     const required = [null, "purpose", "components", "workflows"][i];
+    if (i > 0 && i <= 3 && slide.items.length < 3)
+      throw new Partial("Insufficient explanation");
+    if (i === 0 && slide.items[0].length < 16)
+      throw new Partial("Missing subtitle");
+    if (i === 1 && !cited.some((c) => c.topic === "capabilities"))
+      throw new Partial("Missing solution");
+    if (i === n - 1)
+      for (const topic of ["strengths", "limitations"] as const)
+        if (
+          k.project.completed.includes(topic) &&
+          !cited.some((c) => c.topic === topic)
+        )
+          throw new Partial("Missing tradeoff");
     if (required && !cited.some((c) => c.topic === required))
       throw new Partial("Missing core citation");
     for (const item of [slide.title, ...slide.items]) {
@@ -162,13 +199,38 @@ export function render(
     return { ...slide, evidenceIds: [...refs] };
   });
   const now = new Date().toISOString();
-  const { title, subtitle, template, aspect, font, purpose } = config;
+  const { title, template, aspect, font, purpose } = config;
+  const composed = compose(plan, config);
+  for (const slide of composed) {
+    if (slide.type === "overview") {
+      const labels = slide.elements.filter(
+        (e) =>
+          e.type === "text" &&
+          !e.evidenceIds.length &&
+          ["SCOPE", "OBJECTIVE"].includes(e.content),
+      );
+      const titles =
+        labels.length === 4
+          ? ["PROBLEM", "SOLUTION", "CAPABILITY", "OUTCOME"]
+          : ["PROBLEM", "SOLUTION", "CAPABILITIES"];
+      labels.forEach((e, i) => {
+        e.content = titles[i] ?? e.content;
+      });
+    }
+    if (slide.type === "architecture") {
+      for (const e of slide.elements)
+        if (e.type === "text" && e.evidenceIds.length) {
+          e.style.font = config.font;
+          e.style.weight = 600;
+        }
+    }
+  }
   const deck = documentSchema.parse({
     version: 1,
     id: randomUUID(),
     projectId: randomUUID(),
     title,
-    subtitle,
+    subtitle: slides[0].items[0],
     template,
     aspect,
     font,
@@ -179,7 +241,7 @@ export function render(
     revision: 1,
     createdAt: now,
     updatedAt: now,
-    slides: compose(plan, config),
+    slides: composed,
     evidence: k.evidence.map((e) => ({
       id: e.id,
       title: e.path.slice(-160),
@@ -213,7 +275,7 @@ export async function author(
   const result = await m.ask(
     "author",
     outline,
-    "Write exactly count original slides. First title (exact configured title and ONE short takeaway), overview, architecture, workflow (ordered methodology), then relevant optional sections, last comparison (strength first and evidence-backed limitation last, or acknowledge evidence boundaries). Use 2-4 distinct items each after cover. Cite 1-8 F keys per slide. Only use literal supplied links for architecture arrows, otherwise short component responsibility cards. No other arrows. Use unique short headings, plain language, brief notes. No numbers, percentages, code, file lists or scanner terminology. Patterns only guide organization.",
+    "Write exactly config.count slides. Use title (exact configured title, ONE project-specific subtitle 16-80 characters), overview (3-4 items on problem, solution and capabilities), architecture (3-4 items including component responsibilities and a literal supplied directed link if available; otherwise title Component overview), workflow (3-4 ordered methodology steps from input through processing to user outcome), optional relevant sections, last comparison (two concrete items, strength first then limitation). Cite F keys per slide. Explain and cite every primary capability visibly, retaining key terms. Only use arrows in exact link items. Use short descriptive headings, 45-95 character explanations, brief notes. No metrics, code, generic filler or file listings. Patterns only guide organization.",
     {
       ...f.context,
       config,
@@ -221,7 +283,7 @@ export async function author(
       patterns,
       requiredCitations: [
         "cover takeaway",
-        "purpose",
+        "purpose and capabilities",
         "components",
         "workflows",
       ],
@@ -234,7 +296,7 @@ export async function author(
       "validate",
       review,
       audit +
-        " Check order of workflow steps and final comparison. Only F keys and supplied links are evidence. Check headings and notes too.",
+        " Check the problem, solution, every primary capability in visible text, directed links, component responsibilities, workflow sequence and tradeoffs. Reject filler and missing primary information even when cited in notes. Only F keys and supplied links are evidence.",
       { ...f.context, ...result },
     ),
   );
